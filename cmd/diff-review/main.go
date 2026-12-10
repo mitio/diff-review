@@ -121,10 +121,10 @@ func selfUpdate() {
 	if recentlyFailed(tag) {
 		return
 	}
-	fmt.Fprintf(os.Stderr, "diff-review: updating %s → %s…\n", version, tag)
-	ctx, cancel = context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	if err := updater().Apply(ctx, tag); err != nil {
+	if err := install(tag); errors.Is(err, errCancelled) {
+		fmt.Fprintf(os.Stderr, "diff-review: update cancelled, staying on %s\n", version)
+		return
+	} else if err != nil {
 		fmt.Fprintf(os.Stderr, "diff-review: update failed, staying on %s (retrying in a day, or run `diff-review update`): %v\n", version, err)
 		markFailed(tag)
 		return
@@ -150,6 +150,29 @@ func markFailed(tag string) {
 	if os.MkdirAll(filepath.Dir(failedPath()), 0o700) == nil {
 		_ = os.WriteFile(failedPath(), []byte(tag+"\n"), 0o600)
 	}
+}
+
+var errCancelled = errors.New("update cancelled")
+
+// install applies tag, showing its progress on stderr; ctrl+c cancels it with errCancelled.
+func install(tag string) error {
+	interrupt, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(interrupt, 2*time.Minute)
+	defer cancel()
+	fmt.Fprintf(os.Stderr, "diff-review: updating %s → %s (ctrl+c to cancel)\n", version, tag)
+	start := time.Now()
+	p := newProgress(os.Stderr)
+	u := updater()
+	u.Progress = p.event
+	err := u.Apply(ctx, tag)
+	p.close()
+	if err == nil {
+		fmt.Fprintf(os.Stderr, "diff-review: updated to %s in %s\n", tag, duration(time.Since(start)))
+	} else if interrupt.Err() != nil {
+		err = errCancelled
+	}
+	return err
 }
 
 // reexec replaces this process with the (updated) executable, same arguments, without checking again.
@@ -185,10 +208,10 @@ func updateNow() error {
 		fmt.Printf("diff-review %s is the latest\n", version)
 		return nil
 	}
-	if err := u.Apply(ctx, tag); err != nil {
+	cancel()
+	if err := install(tag); err != nil {
 		return err
 	}
-	fmt.Printf("updated %s → %s\n", version, tag)
 	port, err := envPort()
 	if err != nil {
 		return err
@@ -255,6 +278,11 @@ func watchUpdates(lastRequest *atomic.Int64, restart chan<- struct{}) {
 		if !installed {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			u := updater()
+			u.Progress = func(e update.Event) {
+				if e.Skipped != "" {
+					fmt.Fprintf(os.Stderr, "build provenance not checked: %s\n", e.Skipped)
+				}
+			}
 			if tag, err := u.Check(ctx); err != nil {
 				fmt.Fprintf(os.Stderr, "update check failed: %v\n", err)
 			} else if tag != "" && !recentlyFailed(tag) {

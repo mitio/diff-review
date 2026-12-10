@@ -21,7 +21,8 @@ CI and review decision for PRs.
 is a newer release, downloads it gzipped, installs it the same verified way and re-runs your command with it; a
 background server of another version is restarted with it. The server itself checks every 6 hours and restarts into an
 update once it has been idle for 5 minutes. `diff-review update` updates (and restarts the server) now;
-`DIFF_REVIEW_NO_UPDATE=1` turns automatic updates off.
+`DIFF_REVIEW_NO_UPDATE=1` turns automatic updates off. An update shows its progress, and ctrl+c cancels it and runs
+your command on the current version.
 
 ## Local reviews (commits, compares, local and pasted diffs)
 

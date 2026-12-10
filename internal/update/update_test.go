@@ -115,11 +115,42 @@ func TestApplyPrefersGzip(t *testing.T) {
 	asset := Asset(runtime.GOOS, runtime.GOARCH)
 	// the plain binary is listed but not served: only the .gz can succeed
 	u, exe := newUpdater(t, serve(t, release{tag: "v1.1.0", gz: gz(bin), sums: sum(bin) + "  " + asset + "\n" + sum(gz(bin)) + "  " + asset + ".gz\n"}))
+	var steps []string
+	u.Progress = func(e Event) {
+		switch {
+		case e.Done:
+			steps = append(steps, e.Stage+" done")
+		case e.Bytes == 0:
+			steps = append(steps, e.Stage)
+		}
+	}
 	if err := u.Apply(context.Background(), "v1.1.0"); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(exe); string(got) != bin {
 		t.Fatalf("exe not replaced: %q", got)
+	}
+	want := "download,download done,provenance,provenance done,check,check done,install,install done"
+	if got := strings.Join(steps, ","); got != want {
+		t.Errorf("progress = %s\nwant %s", got, want)
+	}
+}
+
+func TestApplyWithoutProvenance(t *testing.T) {
+	bin := script("v1.1.0")
+	u, exe := newUpdater(t, serve(t, release{tag: "v1.1.0", binary: bin, sums: sum(bin) + "  " + Asset(runtime.GOOS, runtime.GOARCH) + "\n"}))
+	u.Attest = func(context.Context, string) error { return &SkipError{"gh is not installed"} }
+	skipped := ""
+	u.Progress = func(e Event) {
+		if e.Skipped != "" {
+			skipped = e.Skipped
+		}
+	}
+	if err := u.Apply(context.Background(), "v1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != bin || skipped != "gh is not installed" {
+		t.Errorf("exe %q, skipped %q", got, skipped)
 	}
 }
 

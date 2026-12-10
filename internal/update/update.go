@@ -34,7 +34,53 @@ type Updater struct {
 	// Exe is the file to replace; defaults to the running executable.
 	Exe string
 	// Attest verifies a downloaded binary's provenance; defaults to `gh attestation verify` when gh is installed.
+	// A *SkipError from it means provenance could not be checked, which is not fatal.
 	Attest func(ctx context.Context, path string) error
+	// Progress, when set, is told what Apply is doing.
+	Progress func(Event)
+}
+
+// Apply's stages, in order.
+const (
+	StageDownload   = "download"
+	StageProvenance = "provenance"
+	StageCheck      = "check"
+	StageInstall    = "install"
+)
+
+// Event is a stage starting, download progress (Bytes of Size, which is -1 when unknown), or a stage ending (Done).
+type Event struct {
+	Stage       string
+	Bytes, Size int64
+	Done        bool
+	// Skipped says why provenance was not checked.
+	Skipped string
+}
+
+// SkipError is returned by Attest when it cannot check provenance at all.
+type SkipError struct{ Reason string }
+
+func (e *SkipError) Error() string { return "build provenance not checked: " + e.Reason }
+
+func (u *Updater) report(e Event) {
+	if u.Progress != nil {
+		u.Progress(e)
+	}
+}
+
+type progressWriter struct {
+	w     io.Writer
+	n     int64
+	size  int64
+	stage string
+	u     *Updater
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	n, err := p.w.Write(b)
+	p.n += int64(n)
+	p.u.report(Event{Stage: p.stage, Bytes: p.n, Size: p.size})
+	return n, err
 }
 
 // Asset is the release file name for a platform.
@@ -131,7 +177,8 @@ func (u *Updater) Check(ctx context.Context) (string, error) {
 	return tag, nil
 }
 
-func (u *Updater) download(ctx context.Context, url string, limit int64, w io.Writer) error {
+// download reports its progress as stage, unless stage is "".
+func (u *Updater) download(ctx context.Context, url string, limit int64, w io.Writer, stage string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
@@ -143,6 +190,10 @@ func (u *Updater) download(ctx context.Context, url string, limit int64, w io.Wr
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("download %s: HTTP %d", url, resp.StatusCode)
+	}
+	if stage != "" {
+		w = &progressWriter{w: w, size: resp.ContentLength, stage: stage, u: u}
+		u.report(Event{Stage: stage, Size: resp.ContentLength})
 	}
 	n, err := io.Copy(w, io.LimitReader(resp.Body, limit+1))
 	if err != nil {
@@ -198,7 +249,7 @@ func (u *Updater) Apply(ctx context.Context, tag string) error {
 	asset := Asset(runtime.GOOS, runtime.GOARCH)
 	base := u.BaseURL + "/" + u.Repo + "/releases/download/" + tag + "/"
 	var sumsFile bytes.Buffer
-	if err := u.download(ctx, base+"SHA256SUMS", 1<<20, &sumsFile); err != nil {
+	if err := u.download(ctx, base+"SHA256SUMS", 1<<20, &sumsFile, ""); err != nil {
 		return err
 	}
 	sums := map[string]string{}
@@ -217,7 +268,7 @@ func (u *Updater) Apply(ctx context.Context, tag string) error {
 		return fmt.Errorf("%s is not in SHA256SUMS of %s", asset, tag)
 	}
 	var data bytes.Buffer
-	if err := u.download(ctx, base+name, maxSize, &data); err != nil {
+	if err := u.download(ctx, base+name, maxSize, &data, StageDownload); err != nil {
 		return err
 	}
 	if got := hexSum(data.Bytes()); got != sums[name] {
@@ -233,6 +284,7 @@ func (u *Updater) Apply(ctx context.Context, tag string) error {
 			return fmt.Errorf("checksum mismatch for %s %s after decompressing", asset, tag)
 		}
 	}
+	u.report(Event{Stage: StageDownload, Bytes: int64(data.Len()), Size: int64(data.Len()), Done: true})
 	// left behind by an interrupted update
 	if stale, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".diff-review-update-*")); len(stale) > 0 {
 		for _, f := range stale {
@@ -256,25 +308,38 @@ func (u *Updater) Apply(ctx context.Context, tag string) error {
 	if err := os.Chmod(tmp.Name(), 0o755); err != nil {
 		return err
 	}
-	if err := u.Attest(ctx, tmp.Name()); err != nil {
+	u.report(Event{Stage: StageProvenance})
+	var skip *SkipError
+	if err := u.Attest(ctx, tmp.Name()); errors.As(err, &skip) {
+		u.report(Event{Stage: StageProvenance, Done: true, Skipped: skip.Reason})
+	} else if err != nil {
 		return fmt.Errorf("provenance check failed for %s: %w", tag, err)
+	} else {
+		u.report(Event{Stage: StageProvenance, Done: true})
 	}
+	u.report(Event{Stage: StageCheck})
 	check := exec.CommandContext(ctx, tmp.Name(), "version")
 	check.Env = append(os.Environ(), "DIFF_REVIEW_NO_UPDATE=1")
 	out, err := check.Output()
 	if err != nil || strings.TrimSpace(string(out)) != "diff-review "+tag {
 		return fmt.Errorf("downloaded %s does not run as expected: %q", tag, strings.TrimSpace(string(out)))
 	}
-	return os.Rename(tmp.Name(), exe)
+	u.report(Event{Stage: StageCheck, Done: true})
+	u.report(Event{Stage: StageInstall})
+	if err := os.Rename(tmp.Name(), exe); err != nil {
+		return err
+	}
+	u.report(Event{Stage: StageInstall, Done: true})
+	return nil
 }
 
 // ghAttest checks the GitHub build provenance attestation with gh. Without a gh that can check (not installed, not
-// logged in, too old for `attestation`) it warns and relies on the checksum alone.
+// logged in, too old for `attestation`) it returns a *SkipError, and the checksum alone is relied on.
 func ghAttest(repo string) func(context.Context, string) error {
 	return func(ctx context.Context, path string) error {
 		gh, err := exec.LookPath("gh")
 		if err != nil {
-			return nil
+			return &SkipError{"gh is not installed"}
 		}
 		out, err := exec.CommandContext(ctx, gh, "attestation", "verify", path, "--repo", repo,
 			"--signer-workflow", repo+"/.github/workflows/release.yml").CombinedOutput()
@@ -284,8 +349,7 @@ func ghAttest(repo string) func(context.Context, string) error {
 		text := strings.TrimSpace(string(out))
 		var ee *exec.ExitError
 		if errors.As(err, &ee) && (ee.ExitCode() == 4 || strings.Contains(text, "unknown command") || strings.Contains(text, "unknown flag")) {
-			fmt.Fprintf(os.Stderr, "diff-review: gh cannot check build provenance (%s); relying on SHA256SUMS\n", firstLine(text))
-			return nil
+			return &SkipError{"gh cannot check it: " + firstLine(text)}
 		}
 		return errors.New(text)
 	}
