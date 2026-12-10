@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strings"
 	"sync"
@@ -109,7 +110,7 @@ func live(stage string, frame int, elapsed time.Duration, bytes, size int64) str
 		if elapsed >= 300*time.Millisecond && rate > 0 {
 			s += "  " + mb(int64(rate)) + "/s"
 			if size > 0 {
-				s += "  " + duration(time.Duration(float64(size-min(bytes, size))/rate*float64(time.Second))) + " left"
+				s += fmt.Sprintf("  %ds left", int(math.Ceil(float64(size-min(bytes, size))/rate)))
 			}
 		}
 		return s

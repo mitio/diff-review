@@ -14,8 +14,9 @@ func TestLive(t *testing.T) {
 		bytes, size int64
 		want        string
 	}{
-		{update.StageDownload, time.Second, 1_000_000, 4_000_000, "⠙ downloading  █████░░░░░░░░░░░░░░░  25%  1.0 MB/4.0 MB  1.0 MB/s  3.0s left"},
+		{update.StageDownload, time.Second, 1_000_000, 4_000_000, "⠙ downloading  █████░░░░░░░░░░░░░░░  25%  1.0 MB/4.0 MB  1.0 MB/s  3s left"},
 		{update.StageDownload, 100 * time.Millisecond, 0, 4_000_000, "⠙ downloading  ░░░░░░░░░░░░░░░░░░░░   0%  0.0 MB/4.0 MB"},
+		{update.StageDownload, time.Second, 3_900_000, 4_000_000, "⠙ downloading  ███████████████████░  97%  3.9 MB/4.0 MB  3.9 MB/s  1s left"},
 		{update.StageDownload, 2 * time.Second, 3_000_000, -1, "⠙ downloading  3.0 MB  1.5 MB/s"},
 		{update.StageProvenance, 3200 * time.Millisecond, 0, 0, "⠙ checking build provenance with gh  3.2s"},
 	}
