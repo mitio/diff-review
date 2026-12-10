@@ -1,17 +1,45 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Ref, type TextareaHTMLAttributes } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
-import { emojiQuery, searchEmoji, type Emoji, type EmojiHit } from '../lib/emoji.ts';
+import { emojiQuery, searchEmoji, type Emoji } from '../lib/emoji.ts';
+import { mentionQuery, rankMentions, type Mention } from '../lib/mentions.ts';
+import { searchMentions } from '../lib/github.ts';
+import { ghRepo } from '../lib/refs.ts';
+import { useStore } from './store.ts';
 
 let list: Emoji[] | null = null;
 let loading: Promise<Emoji[]> | null = null;
 const loadEmoji = () => (loading ??= import('gemoji').then(m => (list = m.gemoji)));
 
-interface Open { hits: EmojiHit[]; i: number; start: number; end: number; left: number; top: number }
+const mentionCache = new Map<string, Promise<Mention[]>>();
+function mentions(owner: string, repo: string, q: string): Promise<Mention[]> {
+  const key = `${owner}/${repo}:${q.toLowerCase()}`;
+  let p = mentionCache.get(key);
+  if (!p) {
+    mentionCache.set(key, (p = searchMentions(owner, repo, q)));
+    p.catch(() => mentionCache.delete(key));
+  }
+  return p;
+}
+const resolved = new Map<Promise<Mention[]>, Mention[]>();
+const settled = (p: Promise<Mention[]>) => resolved.get(p);
+const track = (p: Promise<Mention[]>) => p.then(v => { resolved.set(p, v); }, () => {});
+
+/** The PR's author and commenters: listed first among equal matches. */
+function participants(): Set<string> {
+  const s = useStore.getState();
+  const out = new Set<string>();
+  if (s.pr?.author) out.add(s.pr.author.login);
+  for (const t of s.threads) for (const c of t.comments) if (c.author) out.add(c.author.login);
+  return out;
+}
+
+interface Hit { key: string; insert: string; view: ReactNode }
+interface Open { hits: Hit[]; i: number; start: number; end: number; left: number; top: number }
 const ROW_PX = 26;
 
 type Props = TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> };
 
-/** A textarea with GitHub's `:emoji` autocomplete; picking one inserts the character. */
+/** A textarea with GitHub's `:emoji` and `@mention` autocomplete. */
 export function EmojiTextarea({ ref, onKeyDown, onChange, onSelect, onBlur, ...rest }: Props) {
   const el = useRef<HTMLTextAreaElement | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
@@ -23,28 +51,61 @@ export function EmojiTextarea({ ref, onKeyDown, onChange, onSelect, onBlur, ...r
     else if (ref) ref.current = node;
   }, [ref]);
 
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const again = () => { if (document.activeElement === el.current) update(); };
+
+  /** Hits for the token before the caret: undefined while loading, null when there is no token. */
+  const hitsFor = (before: string): { q: string; hits: Hit[] | undefined } | null => {
+    const eq = emojiQuery(before);
+    if (eq != null) {
+      if (!list) { void loadEmoji().then(again); return { q: eq, hits: undefined }; }
+      return { q: eq, hits: searchEmoji(list, eq).map(h => ({ key: h.name, insert: h.emoji, view: <><span className="emoji">{h.emoji}</span>:{h.name}:</> })) };
+    }
+    const mq = mentionQuery(before);
+    const pr = useStore.getState().pr;
+    const repo = pr && ghRepo(pr.ref);
+    if (mq == null || !repo) return null;
+    const p = mentions(repo.owner, repo.repo, mq);
+    const found = settled(p);
+    if (!found) {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => void track(p).then(again), 120);
+      return { q: mq, hits: undefined };
+    }
+    return {
+      q: mq,
+      hits: rankMentions(found, mq, participants()).slice(0, 8).map(m => ({
+        key: m.handle,
+        insert: `@${m.handle} `,
+        view: <>
+          {m.team ? <span className="emoji">👥</span> : <img className="avatar" src={m.avatarUrl} alt="" />}
+          <b>{m.handle}</b>{m.name && <span className="faint">{m.name}</span>}
+        </>,
+      })),
+    };
+  };
+
   const update = () => {
     const t = el.current;
     if (!t || t.selectionStart !== t.selectionEnd) return setOpen(null);
     const end = t.selectionStart;
-    const q = emojiQuery(t.value.slice(0, end));
-    if (q == null) {
+    const r0 = hitsFor(t.value.slice(0, end));
+    if (r0 == null) {
       dismissed.current = null;
       return setOpen(null);
     }
-    const start = end - q.length - 1;
+    const start = end - r0.q.length - 1;
     if (start === dismissed.current) return setOpen(null);
-    if (!list) {
-      void loadEmoji().then(() => { if (document.activeElement === t) update(); });
-      return;
-    }
-    const hits = searchEmoji(list, q);
+    const hits = r0.hits;
+    // still loading: keep the shown list, but over the whole token so a pick replaces all of it
+    if (!hits) return setOpen(o => (o && o.start === start ? { ...o, end } : null));
     if (!hits.length) return setOpen(null);
     const c = caretXY(t, start);
     const r = t.getBoundingClientRect();
     let top = r.top + c.y - t.scrollTop + c.h + 2;
     if (top + hits.length * ROW_PX + 8 > window.innerHeight) top = r.top + c.y - t.scrollTop - hits.length * ROW_PX - 10;
-    const left = Math.min(r.left + c.x - t.scrollLeft, window.innerWidth - 240);
+    const left = Math.min(r.left + c.x - t.scrollLeft, window.innerWidth - 320);
     setOpen(o => ({ hits, start, end, left, top, i: o && o.start === start && o.end === end ? Math.min(o.i, hits.length - 1) : 0 }));
   };
 
@@ -59,14 +120,14 @@ export function EmojiTextarea({ ref, onKeyDown, onChange, onSelect, onBlur, ...r
     };
   }, [!!open]);
 
-  const pick = (h: EmojiHit) => {
+  const pick = (h: Hit) => {
     const t = el.current;
     if (!t || !open) return;
     t.focus();
     t.setSelectionRange(open.start, open.end);
     // execCommand keeps native undo; React sees the input event either way
-    if (!document.execCommand('insertText', false, h.emoji)) {
-      t.setRangeText(h.emoji, open.start, open.end, 'end');
+    if (!document.execCommand('insertText', false, h.insert)) {
+      t.setRangeText(h.insert, open.start, open.end, 'end');
       t.dispatchEvent(new Event('input', { bubbles: true }));
     }
     setOpen(null);
@@ -114,8 +175,8 @@ export function EmojiTextarea({ ref, onKeyDown, onChange, onSelect, onBlur, ...r
           onMouseDown={e => { e.preventDefault(); e.stopPropagation(); }}
         >
           {open.hits.map((h, j) => (
-            <div key={h.name} className={`emoji-opt${j === open.i ? ' on' : ''}`} onMouseEnter={() => setOpen({ ...open, i: j })} onClick={() => pick(h)}>
-              <span className="emoji">{h.emoji}</span>:{h.name}:
+            <div key={h.key} className={`emoji-opt${j === open.i ? ' on' : ''}`} onMouseEnter={() => setOpen({ ...open, i: j })} onClick={() => pick(h)}>
+              {h.view}
             </div>
           ))}
         </div>,

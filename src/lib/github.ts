@@ -1,6 +1,7 @@
 import type { BlobResult, Reaction, ReactionContent, BlobSpec, Check, CheckBucket, Checks, Comment, Conversation, IssueComment, NewThread, PrData, PrFile, PrRef, RecentStatus, RefreshResult, ReviewEvent, ReviewSummary, Thread, ViewedState } from '../types';
 import { gql, rest, restText } from './api';
 import { splitUnifiedDiff } from './diff';
+import type { Mention } from './mentions';
 import * as cache from './cache';
 
 const PAGE = 'pageInfo { hasNextPage endCursor }';
@@ -285,4 +286,16 @@ export async function fetchRecentStatus(refs: PrRef[]): Promise<Map<string,Recen
     if (pr) out.set(`${r.owner}/${r.repo}#${r.number}`,{title:pr.title,state:pr.state,isDraft:pr.isDraft,headOid:pr.headRefOid,reviewDecision:pr.reviewDecision ?? null,ci:pr.commits.nodes[0]?.commit.statusCheckRollup?.state ?? null});
   });
   return out;
+}
+
+/** People who can be mentioned in the repo, and the org's teams (needs read:org; skipped for user-owned repos). */
+export async function searchMentions(owner: string, repo: string, q: string): Promise<Mention[]> {
+  const [org, team] = q.includes('/') ? q.split('/', 2) : [owner, q];
+  const users = 'repository(owner:$owner,name:$repo) { mentionableUsers(first:10, query:$q) { nodes { login name avatarUrl(size:40) } } }';
+  const {data} = await gql<Raw>(`query($owner:String!,$repo:String!,$q:String!,$org:String!,$team:String!) { ${users} organization(login:$org) { teams(first:5, query:$team) { nodes { slug name } } } }`,
+    {owner,repo,q,org,team}, {allowPartial:true});
+  return [
+    ...(data?.repository?.mentionableUsers?.nodes ?? []).map((u: Raw) => ({handle:u.login,name:u.name ?? '',avatarUrl:u.avatarUrl})),
+    ...(data?.organization?.teams?.nodes ?? []).map((t: Raw) => ({handle:`${org}/${t.slug}`,name:t.name,team:true})),
+  ];
 }
