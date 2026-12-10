@@ -5,6 +5,7 @@ package update
 import (
 	"bufio"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -153,6 +154,29 @@ func (u *Updater) download(ctx context.Context, url string, limit int64, w io.Wr
 	return nil
 }
 
+const maxSize = 200 << 20
+
+func hexSum(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+func gunzip(b []byte) ([]byte, error) {
+	r, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	n, err := io.Copy(&out, io.LimitReader(r, maxSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if n > maxSize {
+		return nil, errors.New("too large")
+	}
+	return out.Bytes(), nil
+}
+
 func executable() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -161,7 +185,7 @@ func executable() (string, error) {
 	return filepath.EvalSymlinks(exe)
 }
 
-// Apply downloads tag's binary for this platform, verifies it and atomically replaces the executable with it.
+// Apply downloads tag's binary for this platform (gzipped when the release has it), verifies it and atomically replaces the executable with it.
 func (u *Updater) Apply(ctx context.Context, tag string) error {
 	u.defaults()
 	exe := u.Exe
@@ -173,19 +197,41 @@ func (u *Updater) Apply(ctx context.Context, tag string) error {
 	}
 	asset := Asset(runtime.GOOS, runtime.GOARCH)
 	base := u.BaseURL + "/" + u.Repo + "/releases/download/" + tag + "/"
-	var sums bytes.Buffer
-	if err := u.download(ctx, base+"SHA256SUMS", 1<<20, &sums); err != nil {
+	var sumsFile bytes.Buffer
+	if err := u.download(ctx, base+"SHA256SUMS", 1<<20, &sumsFile); err != nil {
 		return err
 	}
-	want := ""
-	scanner := bufio.NewScanner(&sums)
+	sums := map[string]string{}
+	scanner := bufio.NewScanner(&sumsFile)
 	for scanner.Scan() {
-		if fields := strings.Fields(scanner.Text()); len(fields) == 2 && strings.TrimPrefix(fields[1], "*") == asset {
-			want = strings.ToLower(fields[0])
+		if fields := strings.Fields(scanner.Text()); len(fields) == 2 && len(fields[0]) == 64 {
+			sums[strings.TrimPrefix(fields[1], "*")] = strings.ToLower(fields[0])
 		}
 	}
-	if len(want) != 64 {
+	// releases since v0.2.0 also ship a gzipped copy of each binary
+	name := asset
+	if sums[asset+".gz"] != "" {
+		name = asset + ".gz"
+	}
+	if sums[name] == "" {
 		return fmt.Errorf("%s is not in SHA256SUMS of %s", asset, tag)
+	}
+	var data bytes.Buffer
+	if err := u.download(ctx, base+name, maxSize, &data); err != nil {
+		return err
+	}
+	if got := hexSum(data.Bytes()); got != sums[name] {
+		return fmt.Errorf("checksum mismatch for %s %s: got %s, want %s", name, tag, got, sums[name])
+	}
+	binary := data.Bytes()
+	if bytes.HasPrefix(binary, []byte{0x1f, 0x8b}) {
+		var err error
+		if binary, err = gunzip(binary); err != nil {
+			return fmt.Errorf("%s %s: %w", name, tag, err)
+		}
+		if want := sums[asset]; want != "" && hexSum(binary) != want {
+			return fmt.Errorf("checksum mismatch for %s %s after decompressing", asset, tag)
+		}
 	}
 	// left behind by an interrupted update
 	if stale, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".diff-review-update-*")); len(stale) > 0 {
@@ -200,16 +246,12 @@ func (u *Updater) Apply(ctx context.Context, tag string) error {
 		return fmt.Errorf("cannot write next to %s: %w", exe, err)
 	}
 	defer os.Remove(tmp.Name())
-	hash := sha256.New()
-	err = u.download(ctx, base+asset, 200<<20, io.MultiWriter(tmp, hash))
+	_, err = tmp.Write(binary)
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
 		return err
-	}
-	if got := hex.EncodeToString(hash.Sum(nil)); got != want {
-		return fmt.Errorf("checksum mismatch for %s %s: got %s, want %s", asset, tag, got, want)
 	}
 	if err := os.Chmod(tmp.Name(), 0o755); err != nil {
 		return err

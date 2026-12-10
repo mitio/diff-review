@@ -18,9 +18,10 @@ the home page, or using the bookmarklet there. The home page lists the last 50 r
 CI and review decision for PRs.
 
 **Updates are automatic.** Every start does a quick check (one request to github.com, no data sent) and, if there
-is a newer release, installs it the same verified way and re-runs your command with it. The background server
-checks every 6 hours and restarts into an update once it has been idle for 5 minutes. `diff-review update` updates
-now; `DIFF_REVIEW_NO_UPDATE=1` turns automatic updates off.
+is a newer release, downloads it gzipped, installs it the same verified way and re-runs your command with it; a
+background server of another version is restarted with it. The server itself checks every 6 hours and restarts into an
+update once it has been idle for 5 minutes. `diff-review update` updates (and restarts the server) now;
+`DIFF_REVIEW_NO_UPDATE=1` turns automatic updates off.
 
 ## Local reviews (commits, compares, local and pasted diffs)
 
@@ -83,8 +84,8 @@ plus Vite with hot reload on :5173. `npm test` runs the TypeScript and Go tests,
 Design and decisions: `docs/plan.md`, `docs/superpowers/specs/`.
 
 Releases: run the **Release** workflow (it bumps the patch, minor or major version) or push a `vX.Y.Z` tag. It tests,
-builds the four binaries, writes `SHA256SUMS`, attests build provenance and publishes the GitHub release; installed
-copies pick it up on their next start.
+builds the four binaries and gzipped copies, writes `SHA256SUMS`, attests build provenance and publishes the GitHub
+release; installed copies pick it up on their next start.
 
 ## How it stays fast
 

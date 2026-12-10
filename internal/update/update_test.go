@@ -1,6 +1,8 @@
 package update
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -32,8 +34,8 @@ func TestNewer(t *testing.T) {
 }
 
 type release struct {
-	tag, binary, sums string
-	missing           bool
+	tag, binary, gz, sums string
+	missing               bool
 }
 
 func serve(t *testing.T, r release) string {
@@ -52,6 +54,8 @@ func serve(t *testing.T, r release) string {
 			_, _ = w.Write([]byte(r.sums))
 		case "/o/r/releases/download/" + r.tag + "/" + asset:
 			_, _ = w.Write([]byte(r.binary))
+		case "/o/r/releases/download/" + r.tag + "/" + asset + ".gz":
+			_, _ = w.Write([]byte(r.gz))
 		default:
 			http.NotFound(w, req)
 		}
@@ -65,6 +69,14 @@ func script(version string) string { return "#!/bin/sh\necho 'diff-review " + ve
 func sum(s string) string {
 	h := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(h[:])
+}
+
+func gz(s string) string {
+	var b bytes.Buffer
+	w := gzip.NewWriter(&b)
+	_, _ = w.Write([]byte(s))
+	_ = w.Close()
+	return b.String()
 }
 
 func newUpdater(t *testing.T, base string) (*Updater, string) {
@@ -98,6 +110,19 @@ func TestCheckAndApply(t *testing.T) {
 	}
 }
 
+func TestApplyPrefersGzip(t *testing.T) {
+	bin := script("v1.1.0")
+	asset := Asset(runtime.GOOS, runtime.GOARCH)
+	// the plain binary is listed but not served: only the .gz can succeed
+	u, exe := newUpdater(t, serve(t, release{tag: "v1.1.0", gz: gz(bin), sums: sum(bin) + "  " + asset + "\n" + sum(gz(bin)) + "  " + asset + ".gz\n"}))
+	if err := u.Apply(context.Background(), "v1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != bin {
+		t.Fatalf("exe not replaced: %q", got)
+	}
+}
+
 func TestCheckFindsNothingNewer(t *testing.T) {
 	u, _ := newUpdater(t, serve(t, release{tag: "v1.0.0"}))
 	if tag, err := u.Check(context.Background()); err != nil || tag != "" {
@@ -117,10 +142,13 @@ func TestApplyRefusesBadDownloads(t *testing.T) {
 		attest error
 		want   string
 	}{
-		"checksum mismatch": {release{tag: "v1.1.0", binary: good + "tampered", sums: sum(good) + "  " + asset + "\n"}, nil, "checksum mismatch"},
-		"not in sums":       {release{tag: "v1.1.0", binary: good, sums: sum(good) + "  diff-review-plan9-mips\n"}, nil, "not in SHA256SUMS"},
-		"wrong version":     {release{tag: "v1.1.0", binary: script("v6.6.6"), sums: sum(script("v6.6.6")) + "  " + asset + "\n"}, nil, "does not run as expected"},
-		"attestation fails": {release{tag: "v1.1.0", binary: good, sums: sum(good) + "  " + asset + "\n"}, errors.New("no attestation"), "provenance check failed"},
+		"checksum mismatch":      {release{tag: "v1.1.0", binary: good + "tampered", sums: sum(good) + "  " + asset + "\n"}, nil, "checksum mismatch"},
+		"not in sums":            {release{tag: "v1.1.0", binary: good, sums: sum(good) + "  diff-review-plan9-mips\n"}, nil, "not in SHA256SUMS"},
+		"wrong version":          {release{tag: "v1.1.0", binary: script("v6.6.6"), sums: sum(script("v6.6.6")) + "  " + asset + "\n"}, nil, "does not run as expected"},
+		"gzip of another binary": {release{tag: "v1.1.0", gz: gz(good + "x"), sums: sum(good) + "  " + asset + "\n" + sum(gz(good+"x")) + "  " + asset + ".gz\n"}, nil, "after decompressing"},
+		"corrupt gzip":           {release{tag: "v1.1.0", gz: gz(good)[:20], sums: sum(gz(good)[:20]) + "  " + asset + ".gz\n"}, nil, "unexpected EOF"},
+		"gzip checksum mismatch": {release{tag: "v1.1.0", gz: gz(good + "x"), sums: sum(gz(good)) + "  " + asset + ".gz\n"}, nil, "checksum mismatch"},
+		"attestation fails":      {release{tag: "v1.1.0", binary: good, sums: sum(good) + "  " + asset + "\n"}, errors.New("no attestation"), "provenance check failed"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

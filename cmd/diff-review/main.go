@@ -169,6 +169,7 @@ func withEnv(key, value string) []string {
 	return append(env, key+"="+value)
 }
 
+// updateNow installs the latest release and restarts a running server with it.
 func updateNow() error {
 	if version == "dev" {
 		return errors.New("a dev build does not update; install a release")
@@ -188,7 +189,21 @@ func updateNow() error {
 		return err
 	}
 	fmt.Printf("updated %s → %s\n", version, tag)
-	return nil
+	port, err := envPort()
+	if err != nil {
+		return err
+	}
+	if info, _ := probe(port); info == nil {
+		return nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	restart := exec.Command(exe, "server", "restart")
+	restart.Stdout, restart.Stderr = os.Stdout, os.Stderr
+	restart.Env = withEnv("DIFF_REVIEW_CHECKED", "1")
+	return restart.Run()
 }
 
 // serve runs the server in the foreground. It keeps checking for updates and, after installing one, restarts into

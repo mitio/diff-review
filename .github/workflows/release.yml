@@ -77,6 +77,8 @@ jobs:
               -o "release/diff-review-$os-$arch" ./cmd/diff-review
           done
           ./release/diff-review-linux-amd64 version | grep -qx "diff-review $TAG"
+          # updaters since v0.2.0 download the .gz; older ones and manual downloads use the plain binary
+          gzip -9 -k -n release/diff-review-*
           (cd release && sha256sum diff-review-* > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

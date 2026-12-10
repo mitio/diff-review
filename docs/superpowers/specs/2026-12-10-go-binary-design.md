@@ -39,7 +39,8 @@ Central delivery and automatic updates, with data staying on the user's machine.
 - `internal/refs`, `internal/export`: ports of the parts of `src/lib/refs.ts` and `src/lib/export.ts` the CLI uses.
   Shared golden fixtures in `testdata/` are checked by both vitest and `go test` so the two stay in step.
 - `internal/web`: the Vite build output (`internal/web/build/dist`) embedded into the binary.
-- `internal/update`: reads the latest release, downloads `diff-review-<os>-<arch>`, checks it against `SHA256SUMS`,
+- `internal/update`: reads the latest release, downloads `diff-review-<os>-<arch>.gz` (or the plain binary when a release has no `.gz`),
+  checks both against `SHA256SUMS`,
   and atomically replaces the executable. The background server checks once a day and applies updates on its own;
   `DIFF_REVIEW_NO_UPDATE=1` turns that off. Dev builds (version `dev`) never update.
 - Token: `gh auth token` as today; without `gh`, `GH_TOKEN` / `GITHUB_TOKEN`.

@@ -24,13 +24,23 @@ tag=$(curl -fsSI "https://github.com/$repo/releases/latest" | tr -d '\r' | sed -
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 base="https://github.com/$repo/releases/download/$tag"
-curl -fsSL -o "$tmp/$asset" "$base/$asset"
 curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS"
 
-want=$(awk -v a="$asset" '$2 == a { print $1 }' "$tmp/SHA256SUMS")
-if command -v sha256sum >/dev/null; then got=$(sha256sum "$tmp/$asset" | awk '{print $1}')
-else got=$(shasum -a 256 "$tmp/$asset" | awk '{print $1}'); fi
-if [ -z "$want" ] || [ "$got" != "$want" ]; then echo "checksum mismatch for $asset" >&2; exit 1; fi
+check() {
+  want=$(awk -v a="$1" '$2 == a { print $1 }' "$tmp/SHA256SUMS")
+  if command -v sha256sum >/dev/null; then got=$(sha256sum "$tmp/$1" | awk '{print $1}')
+  else got=$(shasum -a 256 "$tmp/$1" | awk '{print $1}'); fi
+  if [ -z "$want" ] || [ "$got" != "$want" ]; then echo "checksum mismatch for $1" >&2; exit 1; fi
+}
+
+if grep -q " $asset.gz\$" "$tmp/SHA256SUMS" && command -v gunzip >/dev/null; then
+  curl -fsSL -o "$tmp/$asset.gz" "$base/$asset.gz"
+  check "$asset.gz"
+  gunzip "$tmp/$asset.gz"
+else
+  curl -fsSL -o "$tmp/$asset" "$base/$asset"
+fi
+check "$asset"
 
 if command -v gh >/dev/null; then
   status=0
