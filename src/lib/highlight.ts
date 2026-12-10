@@ -7,6 +7,7 @@ import protobuf from 'highlight.js/lib/languages/protobuf';
 import scala from 'highlight.js/lib/languages/scala';
 import type { Row } from '../types.ts';
 import hcl from './hcl.ts';
+import ruby from './ruby.ts';
 export { languageOf } from './languages.ts';
 
 export type { Tok } from './languages.ts';
@@ -16,7 +17,7 @@ let lowlight: ReturnType<typeof createLowlight> | null = null;
 function ll() {
   if (!lowlight) {
     lowlight = createLowlight(common);
-    lowlight.register({ dockerfile, elixir, erb, hcl, nginx, protobuf, scala });
+    lowlight.register({ dockerfile, elixir, erb, hcl, nginx, protobuf, ruby, scala });
   }
   return lowlight;
 }
