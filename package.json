@@ -1,10 +1,6 @@
 {
   "name": "diff-review",
   "version": "0.0.0",
-  "bin": {
-    "diff-review": "bin/diff-review.ts",
-    "dr": "bin/diff-review.ts"
-  },
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -12,12 +8,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "vite build && node server/server.ts",
-    "serve": "node server/server.ts",
-    "dev": "GHR_DEV=1 node --watch server/server.ts & vite",
-    "build": "vite build",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "build": "vite build && go build -trimpath -o diff-review ./cmd/diff-review",
+    "start": "npm run build && ./diff-review serve",
+    "dev": "GHR_DEV=1 go run ./cmd/diff-review serve & vite",
+    "test": "vitest run && go test ./...",
+    "typecheck": "tsc --noEmit && go vet ./..."
   },
   "dependencies": {
     "diff": "^9.0.0",

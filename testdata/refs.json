@@ -1,0 +1,289 @@
+[
+  {
+    "input": "o/r#1",
+    "ref": {
+      "kind": "pr",
+      "owner": "o",
+      "repo": "r",
+      "number": 1
+    },
+    "key": "o/r#1",
+    "path": "/o/r/pull/1",
+    "source": "https://github.com/o/r/pull/1"
+  },
+  {
+    "input": " <o/r#12>, ",
+    "ref": {
+      "kind": "pr",
+      "owner": "o",
+      "repo": "r",
+      "number": 12
+    },
+    "key": "o/r#12",
+    "path": "/o/r/pull/12",
+    "source": "https://github.com/o/r/pull/12"
+  },
+  {
+    "input": "https://github.com/o/r/pull/7",
+    "ref": {
+      "kind": "pr",
+      "owner": "o",
+      "repo": "r",
+      "number": 7
+    },
+    "key": "o/r#7",
+    "path": "/o/r/pull/7",
+    "source": "https://github.com/o/r/pull/7"
+  },
+  {
+    "input": "github.com/o/r/pull/7/changes",
+    "ref": {
+      "kind": "pr",
+      "owner": "o",
+      "repo": "r",
+      "number": 7
+    },
+    "key": "o/r#7",
+    "path": "/o/r/pull/7",
+    "source": "https://github.com/o/r/pull/7"
+  },
+  {
+    "input": "www.github.com/o/r/pulls/3/files#diff-abc",
+    "ref": {
+      "kind": "pr",
+      "owner": "o",
+      "repo": "r",
+      "number": 3
+    },
+    "key": "o/r#3",
+    "path": "/o/r/pull/3",
+    "source": "https://github.com/o/r/pull/3"
+  },
+  {
+    "input": "https://github.com/o/r/pull/7.diff",
+    "ref": {
+      "kind": "pr",
+      "owner": "o",
+      "repo": "r",
+      "number": 7
+    },
+    "key": "o/r#7",
+    "path": "/o/r/pull/7",
+    "source": "https://github.com/o/r/pull/7"
+  },
+  {
+    "input": "HTTPS://GitHub.com/o/r/pull/8",
+    "ref": {
+      "kind": "pr",
+      "owner": "o",
+      "repo": "r",
+      "number": 8
+    },
+    "key": "o/r#8",
+    "path": "/o/r/pull/8",
+    "source": "https://github.com/o/r/pull/8"
+  },
+  {
+    "input": "https://github.com:443/o/r/pull/9",
+    "ref": {
+      "kind": "pr",
+      "owner": "o",
+      "repo": "r",
+      "number": 9
+    },
+    "key": "o/r#9",
+    "path": "/o/r/pull/9",
+    "source": "https://github.com/o/r/pull/9"
+  },
+  {
+    "input": "https://github.com/o/r/commit/ABCDEF0",
+    "ref": {
+      "kind": "commit",
+      "owner": "o",
+      "repo": "r",
+      "sha": "abcdef0"
+    },
+    "key": "o/r@abcdef0",
+    "path": "/o/r/commit/abcdef0",
+    "source": "https://github.com/o/r/commit/abcdef0"
+  },
+  {
+    "input": "https://github.com/o/r/commit/abcdef0123/x",
+    "ref": {
+      "kind": "commit",
+      "owner": "o",
+      "repo": "r",
+      "sha": "abcdef0123"
+    },
+    "key": "o/r@abcdef0123",
+    "path": "/o/r/commit/abcdef0123",
+    "source": "https://github.com/o/r/commit/abcdef0123"
+  },
+  {
+    "input": "https://github.com/a.b/r-name/compare/main...feature/x",
+    "ref": {
+      "kind": "compare",
+      "owner": "a.b",
+      "repo": "r-name",
+      "base": "main",
+      "head": "feature/x"
+    },
+    "key": "a.b/r-name@main...feature/x",
+    "path": "/a.b/r-name/compare/main...feature/x",
+    "source": "https://github.com/a.b/r-name/compare/main...feature/x"
+  },
+  {
+    "input": "https://github.com/o/r/compare/main...feat%2Fy",
+    "ref": {
+      "kind": "compare",
+      "owner": "o",
+      "repo": "r",
+      "base": "main",
+      "head": "feat/y"
+    },
+    "key": "o/r@main...feat/y",
+    "path": "/o/r/compare/main...feat/y",
+    "source": "https://github.com/o/r/compare/main...feat/y"
+  },
+  {
+    "input": "https://github.com/o/r/compare/main..x",
+    "ref": null,
+    "key": null,
+    "path": null,
+    "source": null
+  },
+  {
+    "input": "https://github.com/o/r/compare/-x...y",
+    "ref": null,
+    "key": null,
+    "path": null,
+    "source": null
+  },
+  {
+    "input": "http://127.0.0.1:7777/o/r/pull/5/overview",
+    "ref": {
+      "kind": "pr",
+      "owner": "o",
+      "repo": "r",
+      "number": 5
+    },
+    "key": "o/r#5",
+    "path": "/o/r/pull/5",
+    "source": "https://github.com/o/r/pull/5"
+  },
+  {
+    "input": "http://localhost:7777/local?repo=%2Ftmp%2Fmy+repo&range=main...",
+    "ref": {
+      "kind": "local",
+      "repo": "/tmp/my repo",
+      "range": "main"
+    },
+    "key": "local:/tmp/my repo:main",
+    "path": "/local?repo=%2Ftmp%2Fmy+repo&range=main",
+    "source": "`git diff main` in `/tmp/my repo`"
+  },
+  {
+    "input": "http://localhost:7777/local?repo=rel",
+    "ref": null,
+    "key": null,
+    "path": null,
+    "source": null
+  },
+  {
+    "input": "http://127.0.0.1:7777/paste/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ref": {
+      "kind": "paste",
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "key": "paste:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "path": "/paste/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "source": "a pasted diff"
+  },
+  {
+    "input": "https://evil.test/o/r/pull/1",
+    "ref": null,
+    "key": null,
+    "path": null,
+    "source": null
+  },
+  {
+    "input": "http://github.com.evil/o/r/pull/1",
+    "ref": null,
+    "key": null,
+    "path": null,
+    "source": null
+  },
+  {
+    "input": "o/r/pull/4",
+    "ref": {
+      "kind": "pr",
+      "owner": "o",
+      "repo": "r",
+      "number": 4
+    },
+    "key": "o/r#4",
+    "path": "/o/r/pull/4",
+    "source": "https://github.com/o/r/pull/4"
+  },
+  {
+    "input": "https://github.com/o/r/pull/0",
+    "ref": null,
+    "key": null,
+    "path": null,
+    "source": null
+  },
+  {
+    "input": "https://github.com/o/r/pull/99999999999999999999",
+    "ref": null,
+    "key": null,
+    "path": null,
+    "source": null
+  },
+  {
+    "input": "not a ref",
+    "ref": null,
+    "key": null,
+    "path": null,
+    "source": null
+  },
+  {
+    "input": "https://github.com/o/r/issues/1",
+    "ref": null,
+    "key": null,
+    "path": null,
+    "source": null
+  },
+  {
+    "input": "",
+    "ref": {
+      "kind": "local",
+      "repo": "/tmp/a b~*!",
+      "range": ""
+    },
+    "key": "local:/tmp/a b~*!:",
+    "path": "/local?repo=%2Ftmp%2Fa+b%7E*%21&range=",
+    "source": "uncommitted changes in `/tmp/a b~*!`"
+  },
+  {
+    "input": "",
+    "ref": {
+      "kind": "local",
+      "repo": "/r",
+      "range": "HEAD^!"
+    },
+    "key": "local:/r:HEAD^!",
+    "path": "/local?repo=%2Fr&range=HEAD%5E%21",
+    "source": "commit `HEAD` in `/r`"
+  },
+  {
+    "input": "",
+    "ref": {
+      "kind": "local",
+      "repo": "/r",
+      "range": "main..x y"
+    },
+    "key": "local:/r:main..x y",
+    "path": "/local?repo=%2Fr&range=main..x+y",
+    "source": "`git diff main..x y` in `/r`"
+  }
+]

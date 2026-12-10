@@ -1,2 +1,5 @@
 node_modules
 dist
+internal/web/build/dist
+/diff-review
+/build

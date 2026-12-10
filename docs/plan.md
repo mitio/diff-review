@@ -44,6 +44,11 @@ suggestions UI, reactions.
 
 ## Architecture
 
+> Since 2026-12-10 the server and CLI are one Go binary (`cmd/diff-review`, `internal/`), with the UI embedded and
+> self-updates from GitHub Releases; see `docs/superpowers/specs/2026-12-10-go-binary-design.md`. The routes, guards
+> and state layout below are unchanged; mentions of `server/server.ts` and `bin/diff-review.ts` now mean
+> `internal/server` and `cmd/diff-review`.
+
 ```
 browser (React 19 + Vite SPA)  ──/api/*──▶  server/server.ts (Node 24, no deps, type-stripping)
   ├─ IndexedDB blob cache                      ├─ token = `gh auth token` (cached; re-read once on 401)

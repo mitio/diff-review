@@ -1,0 +1,446 @@
+[
+  {
+    "name": "empty",
+    "doc": {
+      "key": "k",
+      "ref": {
+        "kind": "paste",
+        "id": "x"
+      },
+      "title": "T",
+      "version": 1,
+      "updatedAt": "",
+      "viewed": {},
+      "threads": []
+    },
+    "order": null,
+    "all": false,
+    "markdown": "# Review: T\n\nSource: SRC\n\nNo comments.\n"
+  },
+  {
+    "name": "empty-all",
+    "doc": {
+      "key": "k",
+      "ref": {
+        "kind": "paste",
+        "id": "x"
+      },
+      "title": "T",
+      "version": 1,
+      "updatedAt": "",
+      "viewed": {},
+      "threads": []
+    },
+    "order": null,
+    "all": true,
+    "markdown": "# Review: T\n\nSource: SRC\n\nNo comments.\n"
+  },
+  {
+    "name": "mixed",
+    "doc": {
+      "key": "k",
+      "ref": {
+        "kind": "paste",
+        "id": "x"
+      },
+      "title": "T",
+      "version": 1,
+      "updatedAt": "",
+      "viewed": {},
+      "threads": [
+        {
+          "id": "t",
+          "path": "src/a.ts",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 10,
+          "startSide": null,
+          "startLine": null,
+          "quote": [
+            {
+              "kind": "ctx",
+              "text": "a"
+            },
+            {
+              "kind": "gap",
+              "text": ""
+            },
+            {
+              "kind": "add",
+              "text": "b ``` c"
+            },
+            {
+              "kind": "del",
+              "text": "d"
+            }
+          ],
+          "outdated": false,
+          "resolved": false,
+          "comments": [
+            {
+              "body": "One\ntwo"
+            },
+            {
+              "body": "reply\nmore"
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "src/a.ts",
+          "subjectType": "FILE",
+          "side": "RIGHT",
+          "line": null,
+          "startSide": null,
+          "startLine": null,
+          "quote": [],
+          "outdated": false,
+          "resolved": false,
+          "comments": [
+            {
+              "body": "file"
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "src/a.ts",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 5,
+          "startSide": "LEFT",
+          "startLine": 2,
+          "quote": [],
+          "outdated": true,
+          "resolved": false,
+          "comments": [
+            {
+              "id": "c",
+              "body": "Fix",
+              "createdAt": ""
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "src/a.ts",
+          "subjectType": "LINE",
+          "side": "LEFT",
+          "line": 4,
+          "startSide": null,
+          "startLine": null,
+          "quote": [],
+          "outdated": false,
+          "resolved": true,
+          "comments": [
+            {
+              "id": "c",
+              "body": "Fix",
+              "createdAt": ""
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "Dockerfile.prod",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 1,
+          "startSide": null,
+          "startLine": null,
+          "quote": [
+            {
+              "kind": "add",
+              "text": "FROM x"
+            }
+          ],
+          "outdated": false,
+          "resolved": false,
+          "comments": [
+            {
+              "id": "c",
+              "body": "Fix",
+              "createdAt": ""
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "z/last.go",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 1,
+          "startSide": null,
+          "startLine": null,
+          "quote": [
+            {
+              "kind": "ctx",
+              "text": "x"
+            }
+          ],
+          "outdated": false,
+          "resolved": false,
+          "comments": []
+        },
+        {
+          "id": "t",
+          "path": "z/last.go",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 2,
+          "startSide": null,
+          "startLine": null,
+          "quote": [
+            {
+              "kind": "ctx",
+              "text": "y"
+            }
+          ],
+          "outdated": false,
+          "resolved": false,
+          "comments": [
+            {
+              "id": "c",
+              "body": "Fix",
+              "createdAt": ""
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "b/noext",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 2,
+          "startSide": null,
+          "startLine": null,
+          "quote": [
+            {
+              "kind": "ctx",
+              "text": "y"
+            }
+          ],
+          "outdated": false,
+          "resolved": false,
+          "comments": [
+            {
+              "id": "c",
+              "body": "Fix",
+              "createdAt": ""
+            }
+          ]
+        }
+      ]
+    },
+    "order": [
+      "z/last.go",
+      "src/a.ts"
+    ],
+    "all": false,
+    "markdown": "# Review: T\n\nSource: SRC\n\n## z/last.go\n\n### z/last.go:2\n```go\n y\n```\nFix\n\n## src/a.ts\n\n### src/a.ts (file)\nfile\n\n### src/a.ts:2 (old)-5 (outdated: code changed since)\nFix\n\n### src/a.ts:10\n````typescript\n a\n…\n+b ``` c\n-d\n````\nOne\ntwo\n\n> reply: reply\n> more\n\n## Dockerfile.prod\n\n### Dockerfile.prod:1\n```dockerfile\n+FROM x\n```\nFix\n\n## b/noext\n\n### b/noext:2\n```\n y\n```\nFix\n"
+  },
+  {
+    "name": "mixed-all",
+    "doc": {
+      "key": "k",
+      "ref": {
+        "kind": "paste",
+        "id": "x"
+      },
+      "title": "T",
+      "version": 1,
+      "updatedAt": "",
+      "viewed": {},
+      "threads": [
+        {
+          "id": "t",
+          "path": "src/a.ts",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 10,
+          "startSide": null,
+          "startLine": null,
+          "quote": [
+            {
+              "kind": "ctx",
+              "text": "a"
+            },
+            {
+              "kind": "gap",
+              "text": ""
+            },
+            {
+              "kind": "add",
+              "text": "b ``` c"
+            },
+            {
+              "kind": "del",
+              "text": "d"
+            }
+          ],
+          "outdated": false,
+          "resolved": false,
+          "comments": [
+            {
+              "body": "One\ntwo"
+            },
+            {
+              "body": "reply\nmore"
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "src/a.ts",
+          "subjectType": "FILE",
+          "side": "RIGHT",
+          "line": null,
+          "startSide": null,
+          "startLine": null,
+          "quote": [],
+          "outdated": false,
+          "resolved": false,
+          "comments": [
+            {
+              "body": "file"
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "src/a.ts",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 5,
+          "startSide": "LEFT",
+          "startLine": 2,
+          "quote": [],
+          "outdated": true,
+          "resolved": false,
+          "comments": [
+            {
+              "id": "c",
+              "body": "Fix",
+              "createdAt": ""
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "src/a.ts",
+          "subjectType": "LINE",
+          "side": "LEFT",
+          "line": 4,
+          "startSide": null,
+          "startLine": null,
+          "quote": [],
+          "outdated": false,
+          "resolved": true,
+          "comments": [
+            {
+              "id": "c",
+              "body": "Fix",
+              "createdAt": ""
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "Dockerfile.prod",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 1,
+          "startSide": null,
+          "startLine": null,
+          "quote": [
+            {
+              "kind": "add",
+              "text": "FROM x"
+            }
+          ],
+          "outdated": false,
+          "resolved": false,
+          "comments": [
+            {
+              "id": "c",
+              "body": "Fix",
+              "createdAt": ""
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "z/last.go",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 1,
+          "startSide": null,
+          "startLine": null,
+          "quote": [
+            {
+              "kind": "ctx",
+              "text": "x"
+            }
+          ],
+          "outdated": false,
+          "resolved": false,
+          "comments": []
+        },
+        {
+          "id": "t",
+          "path": "z/last.go",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 2,
+          "startSide": null,
+          "startLine": null,
+          "quote": [
+            {
+              "kind": "ctx",
+              "text": "y"
+            }
+          ],
+          "outdated": false,
+          "resolved": false,
+          "comments": [
+            {
+              "id": "c",
+              "body": "Fix",
+              "createdAt": ""
+            }
+          ]
+        },
+        {
+          "id": "t",
+          "path": "b/noext",
+          "subjectType": "LINE",
+          "side": "RIGHT",
+          "line": 2,
+          "startSide": null,
+          "startLine": null,
+          "quote": [
+            {
+              "kind": "ctx",
+              "text": "y"
+            }
+          ],
+          "outdated": false,
+          "resolved": false,
+          "comments": [
+            {
+              "id": "c",
+              "body": "Fix",
+              "createdAt": ""
+            }
+          ]
+        }
+      ]
+    },
+    "order": [
+      "z/last.go",
+      "src/a.ts"
+    ],
+    "all": true,
+    "markdown": "# Review: T\n\nSource: SRC\n\n## z/last.go\n\n### z/last.go:2\n```go\n y\n```\nFix\n\n## src/a.ts\n\n### src/a.ts (file)\nfile\n\n### src/a.ts:4 (old) (resolved)\nFix\n\n### src/a.ts:2 (old)-5 (outdated: code changed since)\nFix\n\n### src/a.ts:10\n````typescript\n a\n…\n+b ``` c\n-d\n````\nOne\ntwo\n\n> reply: reply\n> more\n\n## Dockerfile.prod\n\n### Dockerfile.prod:1\n```dockerfile\n+FROM x\n```\nFix\n\n## b/noext\n\n### b/noext:2\n```\n y\n```\nFix\n"
+  }
+]

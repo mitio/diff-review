@@ -6,15 +6,21 @@ It uses your `gh` login, and the token never leaves the local server.
 ![Reviewing pmndrs/zustand#3583: expanding lines, split view, Overview and Conversation, review threads, going to a file, an emoji in a comment, the keyboard help](docs/demo.gif)
 
 ```sh
-npm install
-npm start            # builds, then serves http://127.0.0.1:7777
-npm link             # optional: puts the diff-review CLI on your PATH, also as `dr`
+curl -fsSL https://raw.githubusercontent.com/mitio/diff-review/main/install.sh | sh
+diff-review          # or `dr`: starts the background server and opens http://127.0.0.1:7777
 ```
 
-Requires Node 24+ and an authenticated [GitHub CLI](https://cli.github.com/) (`gh auth login`). Open a PR, commit or
-compare by replacing `https://github.com` with `http://127.0.0.1:7777` in its URL, pasting it on the home page, or
-using the bookmarklet there. The home page lists the last 50 reviews you opened, with live state, CI and review
-decision for PRs. `npm run dev` runs Vite with hot reload on :5173.
+One binary for macOS and Linux (arm64, amd64) with the UI built in; it needs `git`, and for GitHub reviews an
+authenticated [GitHub CLI](https://cli.github.com/) (`gh auth login`) or `GH_TOKEN`. The installer puts it in
+`~/.local/bin` and checks it against the release's SHA-256 sums and, if `gh` is installed, its build provenance.
+Open a PR, commit or compare by replacing `https://github.com` with `http://127.0.0.1:7777` in its URL, pasting it on
+the home page, or using the bookmarklet there. The home page lists the last 50 reviews you opened, with live state,
+CI and review decision for PRs.
+
+**Updates are automatic.** Every start does a quick check (one request to github.com, no data sent) and, if there
+is a newer release, installs it the same verified way and re-runs your command with it. The background server
+checks every 6 hours and restarts into an update once it has been idle for 5 minutes. `diff-review update` updates
+now; `DIFF_REVIEW_NO_UPDATE=1` turns automatic updates off.
 
 ## Local reviews (commits, compares, local and pasted diffs)
 
@@ -31,11 +37,12 @@ diff-review -c HEAD             # one commit
 git diff | diff-review -        # a diff from stdin; or: diff-review fix.patch
 diff-review <github url>        # a PR, commit or compare
 diff-review export [same args]  # print the comments as Markdown (--all includes resolved)
-diff-review server [status|start|stop|restart]   # the background server; restart also rebuilds the UI
+diff-review server [status|start|stop|restart]   # the background server (`serve` runs it in the foreground)
+diff-review update | version
 ```
 
 The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/server.log`) and opens the browser;
-`--print` prints the URL instead. After pulling changes, run `diff-review server restart`. A local diff refreshes on window focus, so you can keep it open while an agent works.
+`--print` prints the URL instead. A local diff refreshes on window focus, so you can keep it open while an agent works.
 
 ## Pull requests
 
@@ -67,7 +74,17 @@ The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/
   `[ ]` context, `- =` font, `y` highlighting, `i` comments, `h` home, `b` file list, `r` refresh, `?` help.
 - **Comments** render GitHub's Markdown with syntax-highlighted code blocks, and `:` autocompletes emoji (fuzzy: `:thup` → 👍) and `@` people and teams (`@org/`) who can be mentioned in the repo; **Copy** on each one copies its Markdown.
 
-`npm test` runs the unit tests and `npm run typecheck` runs the type checker. Design and decisions: `docs/plan.md`.
+## Development
+
+Needs Node 24+ (to build the UI) and Go. `npm run build` builds the UI into `internal/web/build/dist` and the binary
+`./diff-review` (which embeds it); `npm start` builds and serves in the foreground. `npm run dev` runs the server
+plus Vite with hot reload on :5173. `npm test` runs the TypeScript and Go tests, `npm run typecheck` runs `tsc` and
+`go vet`. `testdata/*.json` holds golden results that both the TS UI code and its Go ports must produce.
+Design and decisions: `docs/plan.md`, `docs/superpowers/specs/`.
+
+Releases: run the **Release** workflow (it bumps the patch, minor or major version) or push a `vX.Y.Z` tag. It tests,
+builds the four binaries, writes `SHA256SUMS`, attests build provenance and publishes the GitHub release; installed
+copies pick it up on their next start.
 
 ## How it stays fast
 
@@ -80,7 +97,13 @@ The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/
 
 The server binds to 127.0.0.1, holds the token, and only proxies an allowlist of GitHub endpoints. It rejects
 requests without its own header or with a foreign `Host`/`Origin`, so other websites can't use it. Opening a local
-review runs `git diff` in that repo, the same as running it yourself.
+review runs `git diff` in that repo, the same as running it yourself. Reviews, comments and pastes stay on disk in
+`~/.local/state/diff-review`; nothing else leaves the machine.
+
+The Go code uses only the standard library. Releases are built by GitHub Actions from a tagged commit, with
+actions pinned to commit SHAs; CI runs the tests, `govulncheck`, `npm audit`, CodeQL and OpenSSF Scorecard.
+Verify a binary yourself with `gh attestation verify <file> --repo mitio/diff-review`. Report vulnerabilities as
+described in [SECURITY.md](SECURITY.md).
 
 ## License
 
