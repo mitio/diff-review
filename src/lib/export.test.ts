@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalThread, ReviewDoc } from '../types.ts';
-import { exportMarkdown, sourceLine } from './export.ts';
+import type { Comment, LocalThread, ReviewDoc, Thread } from '../types.ts';
+import { exportMarkdown, exportPending, sourceLine } from './export.ts';
 
 const thread = (overrides: Partial<LocalThread> = {}): LocalThread => ({
   id: 't', path: 'x.ts', subjectType: 'LINE', side: 'RIGHT', line: 5, startSide: null, startLine: null,
@@ -40,4 +40,38 @@ it('describes each source reproducibly', () => {
 it('handles quotes containing many separate backtick runs', () => {
   const quote = '` '.repeat(150000);
   expect(exportMarkdown(doc([thread({ quote: [{ kind: 'ctx', text: quote }] })]), { source: 's' })).toContain('```typescript\n ' + quote + '\n```');
+});
+
+describe('pending export', () => {
+  const comment = (body: string, state = 'PENDING', login = 'me'): Comment => ({
+    id: body, body, bodyHTML: '', createdAt: '', author: { login, avatarUrl: '' }, state, url: '', viewerCanUpdate: true, viewerCanDelete: true,
+  });
+  const prThread = (o: Partial<Thread>): Thread => ({
+    id: 't', path: 'a.rb', line: 5, startLine: null, originalLine: 5, side: 'RIGHT', startSide: null, isResolved: false, isOutdated: false,
+    subjectType: 'LINE', viewerCanResolve: true, viewerCanUnresolve: false, viewerCanReply: true, comments: [], ...o,
+  });
+
+  it('prints only threads with pending comments, with code and earlier replies', () => {
+    const md = exportPending({
+      title: 'T', source: 'https://github.com/o/r/pull/1', order: ['b.rb', 'a.rb'], summary: ' Looks good \n',
+      threads: [
+        prThread({ id: '1', comments: [comment('done', 'SUBMITTED')] }),
+        prThread({ id: '2', startLine: 4, comments: [comment('Why?\nReally', 'SUBMITTED', 'ann'), comment('Rename it')] }),
+        prThread({ id: '3', path: 'b.rb', subjectType: 'FILE', line: null, comments: [comment('Split this file')] }),
+      ],
+      quoteOf: t => (t.id === '2' ? [{ kind: 'ctx', text: 'x = 1' }, { kind: 'add', text: 'y = 2' }] : []),
+    });
+    expect(md).toBe([
+      '# Pending review: T', 'Source: https://github.com/o/r/pull/1', '## Review summary\n\nLooks good',
+      '## b.rb', '### b.rb (file)\n\n**New comment:**\n\nSplit this file',
+      '## a.rb', '### a.rb:4-5\n```ruby\n x = 1\n+y = 2\n```\n\n> **@ann:** Why?\n> Really\n\n**New comment:**\n\nRename it',
+    ].join('\n\n') + '\n');
+  });
+
+  it('marks outdated threads at their original line', () => {
+    const md = exportPending({
+      title: 'T', source: 's', threads: [prThread({ line: null, originalLine: 9, isOutdated: true, comments: [comment('x')] })], quoteOf: () => [],
+    });
+    expect(md).toContain('### a.rb:9 (outdated: code changed since)');
+  });
 });

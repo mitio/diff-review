@@ -43,6 +43,8 @@ The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/
   review, and pending comments are marked until you submit. **Finish review** (`f`) submits it (Comment / Approve /
   Request changes) or discards it. GitHub only accepts line
   comments inside its own diff hunks; clicking a line outside them starts a file comment that quotes the line.
+- **Copy as Markdown** in Finish review copies your pending comments with the code they're on, earlier replies in each
+  thread and the summary you typed, e.g. to check them with an AI before you submit.
 - **Conversation** (`m` cycles Diff → Overview → Conversation): the PR description, top-level comments and review summaries. Comments posted there go out
   immediately, separately from your draft review.
 - **Suggested changes** render as diffs. In a comment on new lines, **Suggest change** (⌘G) inserts the lines as a

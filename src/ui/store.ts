@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type {
-  BlobResult, BlobSpec, Category, Checks, Comment, Conversation, HideRule, IssueComment, NewThread, PrData, PrFile, Reaction, ReactionContent, ReviewEvent,
+  BlobResult, BlobSpec, Category, Checks, Comment, Conversation, FileModel, HideRule, IssueComment, NewThread, PrData, PrFile, Reaction, ReactionContent, ReviewEvent,
   ReviewRef, Row, Thread, ViewedState,
 } from '../types.ts';
 import {
@@ -10,12 +10,13 @@ import {
 } from '../lib/github.ts';
 import { touchRecent, updateRecent, type RecentPr } from '../lib/recent.ts';
 import { categorize, folderKey, isHidden, sidebarOrder } from '../lib/categorize.ts';
-import { diffInWorker, type Anchor } from '../lib/diff.ts';
+import { anchorIndex, buildModel, diffInWorker, parsePatch, type Anchor } from '../lib/diff.ts';
+import { quoteRows } from '../lib/anchor.ts';
 import { getPr, putPr } from '../lib/cache.ts';
 import { ghRepo, isPr, prRef, refKey } from '../lib/refs.ts';
 import { contentOid, fetchLocalBlobs, listFiles, loadSource } from '../lib/sources.ts';
 import { LocalReview, toThreads, viewedStates } from '../lib/localstate.ts';
-import { exportMarkdown, sourceLine } from '../lib/export.ts';
+import { exportMarkdown, exportPending, sourceLine } from '../lib/export.ts';
 import { bump } from '../lib/reactions.ts';
 
 export type ViewMode = 'unified' | 'split';
@@ -539,6 +540,31 @@ export function exportLocal(includeResolved: boolean): string | null {
   const s = get();
   if (!local || !s.pr || local.key !== refKey(s.pr.ref)) return null;
   return exportMarkdown(local.doc(), { source: sourceLine(s.pr.ref), order: s.pr.files.map(f => f.path), includeResolved });
+}
+
+/** The PR's pending comments as Markdown, to check them (e.g. with an AI) before submitting. */
+export function exportPendingPr(summary: string): string | null {
+  const s = get();
+  if (!s.pr) return null;
+  const models = new Map<string, FileModel | null>();
+  const modelOf = (path: string) => {
+    if (!models.has(path)) {
+      const f = s.pr!.files.find(x => x.path === path || x.previousPath === path);
+      const big = f && s.bigDiffs[f.path];
+      const blob = f && s.blobs[f.path];
+      const text = blob && blob !== 'loading' && !blob.binary && !blob.truncated && !blob.missing ? blob.text : null;
+      models.set(path, !f ? null : big && typeof big === 'object' && 'rows' in big ? { rows: big.rows, complete: true } : f.patch ? buildModel(f, parsePatch(f.patch), text) : null);
+    }
+    return models.get(path)!;
+  };
+  const quoteOf = (t: Thread) => {
+    const model = t.subjectType === 'FILE' || t.isOutdated || t.line === null ? null : modelOf(t.path);
+    if (!model) return [];
+    const end = anchorIndex(model, { side: t.side, line: t.line! });
+    const start = t.startLine === null ? end : anchorIndex(model, { side: t.startSide ?? t.side, line: t.startLine });
+    return start < 0 || end < start ? [] : quoteRows(model, start, end);
+  };
+  return exportPending({ title: s.pr.title, source: sourceLine(s.pr.ref), order: s.pr.files.map(f => f.path), summary, threads: s.threads, quoteOf });
 }
 
 /** Remembers which local threads no longer match the code, so the CLI export can say so. */

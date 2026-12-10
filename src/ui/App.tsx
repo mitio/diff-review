@@ -5,7 +5,7 @@ import { listRecent, recentId, removeRecent, type RecentPr } from '../lib/recent
 import { appPath, githubUrl, isPr, parseReviewInput, prRef, refKey } from '../lib/refs.ts';
 import { contentOid, createPaste } from '../lib/sources.ts';
 import {
-  ALL, composing, discard, dismissToast, exportLocal, flushRecent, toast, draftKey, headChecks, isLocalReview, loadChecks,
+  ALL, composing, discard, dismissToast, exportLocal, exportPendingPr, flushRecent, toast, draftKey, headChecks, isLocalReview, loadChecks,
   openCount, fileHidden, isViewed, load, pendingCount, refresh, streamFiles, submit, updateSettings, useStore, type Tab,
 } from './store.ts';
 import { Conversation } from './Conversation.tsx';
@@ -379,6 +379,16 @@ function ReviewPanel({ onClose }: { onClose: () => void }) {
     setSending(false);
     if (ok) { save(''); onClose(); }
   };
+  const copyPending = async () => {
+    const md = exportPendingPr(body);
+    if (md == null) return;
+    try {
+      await navigator.clipboard.writeText(md);
+      toast(`Copied ${pending} pending comment${pending === 1 ? '' : 's'} as Markdown`);
+    } catch (e) {
+      toast(`Copy failed: ${e instanceof Error ? e.message : String(e)}`, true);
+    }
+  };
   return (
     <div
       className="popover"
@@ -416,6 +426,13 @@ function ReviewPanel({ onClose }: { onClose: () => void }) {
           </button>
         )}
         <span className="spacer" />
+        <button
+          disabled={!pending && !body.trim()}
+          onClick={() => void copyPending()}
+          title="Copy the pending comments, with their code, as Markdown: e.g. to check them with an AI before submitting"
+        >
+          Copy as Markdown
+        </button>
         <button onClick={onClose}>Cancel</button>
         <button className="primary" disabled={!canSubmit} onClick={() => void go()} title="⌘↵">
           Submit review

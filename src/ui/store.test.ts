@@ -30,7 +30,7 @@ vi.mock('../lib/localstate.ts', () => ({
 }));
 
 import { listRecent } from '../lib/recent.ts';
-import { closeOpened, createThread, expand, expandedAll, load, markViewed, openComposer, openPaths, postComment, refresh, removeComment, setExpandedAll, toggleReaction, useStore } from './store.ts';
+import { closeOpened, createThread, expand, expandedAll, exportPendingPr, load, markViewed, openComposer, openPaths, postComment, refresh, removeComment, setExpandedAll, toggleReaction, useStore } from './store.ts';
 
 const mem = new Map<string, string>();
 globalThis.localStorage = {
@@ -472,4 +472,13 @@ test('a reaction shows at once, settles on GitHub\'s counts, and reverts on fail
   await toggleReaction('T-c', 'EYES');
   expect(reactions()).toEqual([{ content: 'HEART', count: 5, viewerHasReacted: true }]);
   expect(useStore.getState().toasts.at(-1)?.text).toContain('Reaction failed');
+});
+
+test('pending export quotes the commented lines of a modified file', async () => {
+  const patch = '@@ -1,3 +1,3 @@\n a\n-b\n+B\n c';
+  await loaded(pr({ files: [{ path: 'm.rb', status: 'modified', additions: 1, deletions: 1, patch, viewed: 'UNVIEWED' }] }));
+  useStore.setState({ threads: [{ ...thread('T', 'm.rb'), startLine: 1, line: 2 }, { ...thread('U', 'm.rb'), line: 2, side: 'LEFT' }] });
+  const md = exportPendingPr('')!;
+  expect(md).toContain('### m.rb:1-2\n```ruby\n a\n-b\n+B\n```');
+  expect(md).toContain('### m.rb:2 (old)\n```ruby\n-b\n```');
 });
