@@ -11,6 +11,13 @@ let farObs: IntersectionObserver | null = null;
 const nearCbs = new Map<Element, Cb>();
 const farCbs = new Map<Element, Cb>();
 
+/** A busy main thread batches several entries per target; only the newest is current. */
+export function latest(es: Pick<IntersectionObserverEntry, 'target' | 'isIntersecting'>[]) {
+  const m = new Map<Element, boolean>();
+  for (const e of es) m.set(e.target, e.isIntersecting);
+  return m;
+}
+
 export function setScrollRoot(el: Element | null) {
   if (el === root) return;
   root = el;
@@ -18,10 +25,10 @@ export function setScrollRoot(el: Element | null) {
   farObs?.disconnect();
   nearObs = farObs = null;
   if (!el) return;
-  nearObs = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && nearCbs.get(e.target)?.(true)), {
+  nearObs = new IntersectionObserver(es => latest(es).forEach((v, t) => v && nearCbs.get(t)?.(true)), {
     root: el, rootMargin: `${NEAR}px 0px`,
   });
-  farObs = new IntersectionObserver(es => es.forEach(e => !e.isIntersecting && farCbs.get(e.target)?.(false)), {
+  farObs = new IntersectionObserver(es => latest(es).forEach((v, t) => !v && farCbs.get(t)?.(false)), {
     root: el, rootMargin: `${FAR}px 0px`,
   });
   for (const t of nearCbs.keys()) nearObs.observe(t);
