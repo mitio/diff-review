@@ -50,6 +50,7 @@ diff-review version             print the version
 --port <n>                     server port (default: PORT or 7777)
 --all                          include resolved comments in export
 
+A branch named like a command (update, version, serve, server, export) needs ` + "`--`" + `: diff-review -- update
 Every start checks for a newer release and switches to it; DIFF_REVIEW_NO_UPDATE=1 turns that off.
 `
 
@@ -117,24 +118,37 @@ func selfUpdate() {
 	if err != nil || tag == "" {
 		return
 	}
-	failed := filepath.Join(server.DefaultStateDir(), "update-failed")
-	if data, err := os.ReadFile(failed); err == nil && strings.TrimSpace(string(data)) == tag {
-		if info, err := os.Stat(failed); err == nil && time.Since(info.ModTime()) < 24*time.Hour {
-			return
-		}
+	if recentlyFailed(tag) {
+		return
 	}
 	fmt.Fprintf(os.Stderr, "diff-review: updating %s → %s…\n", version, tag)
 	ctx, cancel = context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	if err := updater().Apply(ctx, tag); err != nil {
 		fmt.Fprintf(os.Stderr, "diff-review: update failed, staying on %s (retrying in a day, or run `diff-review update`): %v\n", version, err)
-		if os.MkdirAll(filepath.Dir(failed), 0o700) == nil {
-			_ = os.WriteFile(failed, []byte(tag+"\n"), 0o600)
-		}
+		markFailed(tag)
 		return
 	}
 	if err := reexec(); err != nil {
 		fmt.Fprintf(os.Stderr, "diff-review: updated; could not restart: %v\n", err)
+	}
+}
+
+func failedPath() string { return filepath.Join(server.DefaultStateDir(), "update-failed") }
+
+// recentlyFailed: an update to tag failed in the last day, so don't download it again yet.
+func recentlyFailed(tag string) bool {
+	data, err := os.ReadFile(failedPath())
+	if err != nil || strings.TrimSpace(string(data)) != tag {
+		return false
+	}
+	info, err := os.Stat(failedPath())
+	return err == nil && time.Since(info.ModTime()) < 24*time.Hour
+}
+
+func markFailed(tag string) {
+	if os.MkdirAll(filepath.Dir(failedPath()), 0o700) == nil {
+		_ = os.WriteFile(failedPath(), []byte(tag+"\n"), 0o600)
 	}
 }
 
@@ -228,9 +242,10 @@ func watchUpdates(lastRequest *atomic.Int64, restart chan<- struct{}) {
 			u := updater()
 			if tag, err := u.Check(ctx); err != nil {
 				fmt.Fprintf(os.Stderr, "update check failed: %v\n", err)
-			} else if tag != "" {
+			} else if tag != "" && !recentlyFailed(tag) {
 				if err := u.Apply(ctx, tag); err != nil {
 					fmt.Fprintf(os.Stderr, "update to %s failed: %v\n", tag, err)
+					markFailed(tag)
 				} else {
 					fmt.Printf("installed %s; restarting once idle\n", tag)
 					installed = true

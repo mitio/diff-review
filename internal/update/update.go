@@ -187,6 +187,14 @@ func (u *Updater) Apply(ctx context.Context, tag string) error {
 	if len(want) != 64 {
 		return fmt.Errorf("%s is not in SHA256SUMS of %s", asset, tag)
 	}
+	// left behind by an interrupted update
+	if stale, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".diff-review-update-*")); len(stale) > 0 {
+		for _, f := range stale {
+			if info, err := os.Stat(f); err == nil && time.Since(info.ModTime()) > time.Hour {
+				_ = os.Remove(f)
+			}
+		}
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(exe), ".diff-review-update-*")
 	if err != nil {
 		return fmt.Errorf("cannot write next to %s: %w", exe, err)
@@ -218,17 +226,30 @@ func (u *Updater) Apply(ctx context.Context, tag string) error {
 	return os.Rename(tmp.Name(), exe)
 }
 
-// ghAttest checks the GitHub build provenance attestation with gh, if gh is installed.
+// ghAttest checks the GitHub build provenance attestation with gh. Without a gh that can check (not installed, not
+// logged in, too old for `attestation`) it warns and relies on the checksum alone.
 func ghAttest(repo string) func(context.Context, string) error {
 	return func(ctx context.Context, path string) error {
 		gh, err := exec.LookPath("gh")
 		if err != nil {
 			return nil
 		}
-		out, err := exec.CommandContext(ctx, gh, "attestation", "verify", path, "--repo", repo).CombinedOutput()
-		if err != nil {
-			return errors.New(strings.TrimSpace(string(out)))
+		out, err := exec.CommandContext(ctx, gh, "attestation", "verify", path, "--repo", repo,
+			"--signer-workflow", repo+"/.github/workflows/release.yml").CombinedOutput()
+		if err == nil {
+			return nil
 		}
-		return nil
+		text := strings.TrimSpace(string(out))
+		var ee *exec.ExitError
+		if errors.As(err, &ee) && (ee.ExitCode() == 4 || strings.Contains(text, "unknown command") || strings.Contains(text, "unknown flag")) {
+			fmt.Fprintf(os.Stderr, "diff-review: gh cannot check build provenance (%s); relying on SHA256SUMS\n", firstLine(text))
+			return nil
+		}
+		return errors.New(text)
 	}
+}
+
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
 }

@@ -33,8 +33,12 @@ else got=$(shasum -a 256 "$tmp/$asset" | awk '{print $1}'); fi
 if [ -z "$want" ] || [ "$got" != "$want" ]; then echo "checksum mismatch for $asset" >&2; exit 1; fi
 
 if command -v gh >/dev/null; then
-  gh attestation verify "$tmp/$asset" --repo "$repo" >/dev/null || { echo "provenance check failed" >&2; exit 1; }
-  echo "verified build provenance"
+  status=0
+  out=$(gh attestation verify "$tmp/$asset" --repo "$repo" --signer-workflow "$repo/.github/workflows/release.yml" 2>&1) || status=$?
+  if [ "$status" = 0 ]; then echo "verified build provenance"
+  elif [ "$status" = 4 ] || printf '%s' "$out" | grep -qE 'unknown (command|flag)'; then
+    echo "gh cannot check build provenance; relying on SHA256SUMS"
+  else echo "$out" >&2; echo "provenance check failed" >&2; exit 1; fi
 fi
 
 chmod 755 "$tmp/$asset"

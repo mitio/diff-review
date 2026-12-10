@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -134,10 +135,11 @@ func repoRoot(ctx context.Context, repo any) (string, error) {
 		return "", notRepo
 	}
 	topReal, err := filepath.EvalSymlinks(strings.TrimSpace(string(top)))
-	if err != nil || topReal != root {
+	// like Node's realpath, accept the case-insensitive macOS file system's other spellings
+	if err != nil || topReal != root && !(runtime.GOOS == "darwin" && strings.EqualFold(topReal, root)) {
 		return "", notRepo
 	}
-	return root, nil
+	return topReal, nil
 }
 
 var revisionChars = regexp.MustCompile(`^[A-Za-z0-9_./~^@{}:+-]{1,200}$`)
