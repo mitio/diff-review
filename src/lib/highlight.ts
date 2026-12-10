@@ -100,7 +100,7 @@ export function resolveLang(info: string | null | undefined, path?: string): str
   return (path && languageOf(path)) || 'auto';
 }
 
-const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Highlighted HTML per line, the lines highlighted as one text. */
 export function highlightLines(lines: string[], lang: string): string[] | null {
