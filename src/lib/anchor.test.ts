@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { FileModel, Thread } from '../types';
-import { anchorStatus, locateThread, quoteRows } from './anchor';
+import { anchorStatus, locateThread, newLines, quoteNewLines, quoteRows } from './anchor';
 const model = (texts: string[], complete = true): FileModel => ({complete,rows:texts.map((text,i) => ({kind:'ctx',text,oldNo:i+1,newNo:i+1}))});
 function thread(fields: Partial<Thread> = {}): Thread {
   return {id:'t',path:'x',line:2,startLine:1,originalLine:null,side:'RIGHT',startSide:null,isResolved:false,isOutdated:false,subjectType:'LINE',viewerCanResolve:true,viewerCanUnresolve:false,viewerCanReply:true,comments:[],quote:[{kind:'ctx',text:'a'},{kind:'ctx',text:'b'}],...fields};
@@ -77,4 +77,21 @@ test('relocation handles overlapping literal prefixes and several lazy gaps', ()
   const quote = [{kind:'ctx' as const,text:'a'},{kind:'gap' as const,text:''},{kind:'ctx' as const,text:'b'},{kind:'gap' as const,text:''},{kind:'ctx' as const,text:'c'}];
   expect(locateThread(model(['x','a','b','z','b','c','c']), thread({line:99,quote}))).toBe(5);
   expect(locateThread(model(['a','b','c']), thread({line:3,quote}))).toBe(2);
+});
+
+test('newLines takes the new-file lines of a range, or null if one is missing', () => {
+  const rows = [
+    { kind: 'ctx' as const, oldNo: 1, newNo: 1, text: 'a' },
+    { kind: 'del' as const, oldNo: 2, text: 'b' },
+    { kind: 'add' as const, newNo: 2, text: 'B' },
+    { kind: 'ctx' as const, oldNo: 3, newNo: 3, text: 'c' },
+  ];
+  expect(newLines(rows, 1, 3)).toEqual(['a', 'B', 'c']);
+  expect(newLines(rows, 2, 2)).toEqual(['B']);
+  expect(newLines(rows, 3, 4)).toBeNull();
+});
+
+test('quoteNewLines drops deletions and refuses a quote with gaps', () => {
+  expect(quoteNewLines([{ kind: 'del', text: 'b' }, { kind: 'add', text: 'B' }, { kind: 'ctx', text: 'c' }])).toEqual(['B', 'c']);
+  expect(quoteNewLines([{ kind: 'ctx', text: 'a' }, { kind: 'gap', text: '' }, { kind: 'ctx', text: 'c' }])).toBeNull();
 });

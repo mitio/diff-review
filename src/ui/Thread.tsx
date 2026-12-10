@@ -1,9 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
-import type { Comment, NewThread, Thread } from '../types.ts';
+import type { Comment, NewThread, Row, Thread } from '../types.ts';
 import { createThread, draftKey, editComment, isLocalReview, pendingIn, removeComment, reply, setResolved, useStore } from './store.ts';
 import { Chevron, UserLink, relTime } from './bits.tsx';
-import { plainBodyHtml } from '../lib/mdcode.ts';
+import { plainBodyHtml, previewText, suggestionFence, type SuggestTarget } from '../lib/mdcode.ts';
+import { newLines, quoteNewLines } from '../lib/anchor.ts';
 import { EmojiTextarea } from './EmojiTextarea.tsx';
 import { AddReaction, ReactionChips } from './Reactions.tsx';
 
@@ -25,8 +26,10 @@ const saveDraft = (key: string, v: string) => {
   } catch { /* ignore */ }
 };
 
-export function Editor({ draftId, initial, placeholder, submitLabel, onSubmit, onCancel, autoFocus = true }: {
+/** `suggest`: the commented lines, offered as a ```suggestion block to edit. */
+export function Editor({ draftId, initial, placeholder, submitLabel, onSubmit, onCancel, autoFocus = true, suggest }: {
   draftId: string;
+  suggest?: string[] | null;
   autoFocus?: boolean;
   initial?: string;
   placeholder?: string;
@@ -57,6 +60,20 @@ export function Editor({ draftId, initial, placeholder, submitLabel, onSubmit, o
     if (!ok) saveDraft(key, text);
     else if (latest.current === text) setText('');
   };
+  const insertSuggestion = () => {
+    const el = ref.current;
+    if (!el || !suggest) return;
+    const before = text.slice(0, el.selectionEnd);
+    const after = text.slice(el.selectionEnd);
+    const fence = suggestionFence(suggest);
+    const lead = before && !before.endsWith('\n') ? '\n' : '';
+    const next = `${before}${lead}${fence}${after.startsWith('\n') ? '' : '\n'}${after}`;
+    setText(next);
+    saveDraft(key, next);
+    // the caret goes to the end of the suggested lines, ready to edit them
+    const caret = before.length + lead.length + fence.lastIndexOf('\n');
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(caret, caret); });
+  };
   return (
     <div className="composer" onClick={e => e.stopPropagation()}>
       <EmojiTextarea
@@ -71,6 +88,9 @@ export function Editor({ draftId, initial, placeholder, submitLabel, onSubmit, o
           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
             void send();
+          } else if (suggest && e.key === 'g' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            insertSuggestion();
           } else if (e.key === 'Escape') {
             e.preventDefault();
             if (!text.trim() || text === initial) saveDraft(key, '');
@@ -79,6 +99,11 @@ export function Editor({ draftId, initial, placeholder, submitLabel, onSubmit, o
         }}
       />
       <div className="row">
+        {suggest && (
+          <button className="small" title="Insert the lines as a suggested change to edit (⌘G)" onClick={insertSuggestion}>
+            Suggest change
+          </button>
+        )}
         <span className="faint">⌘↵ to {submitLabel.toLowerCase()} · Esc to cancel</span>
         <span className="spacer" />
         <button onClick={onCancel}>Cancel</button>
@@ -95,8 +120,9 @@ function useReviewLabel() {
   return local ? 'Add comment' : started ? 'Add review comment' : 'Start a review';
 }
 
-export function NewComment({ path, label, initial, target, onDone }: {
+export function NewComment({ path, label, initial, target, suggest, onDone }: {
   path: string;
+  suggest?: string[] | null;
   label?: string;
   initial?: string;
   target: NewThread;
@@ -109,6 +135,7 @@ export function NewComment({ path, label, initial, target, onDone }: {
       <Editor
         draftId={`new:${path}:${target.subjectType}`}
         initial={initial}
+        suggest={suggest}
         submitLabel={submitLabel}
         onSubmit={async body => {
           onDone();
@@ -120,11 +147,17 @@ export function NewComment({ path, label, initial, target, onDone }: {
   );
 }
 
-/** `path` is the commented file: its language highlights code blocks that name none. */
-export const Body = memo(function Body({ c, path }: { c: Pick<Comment, 'body' | 'bodyHTML'>; path?: string }) {
+/**
+ * `path` is the commented file: its language highlights code blocks that name none. `target`: the lines a
+ * ```suggestion replaces, for bodies GitHub didn't render.
+ */
+export const Body = memo(function Body({ c, path, target }: { c: Pick<Comment, 'body' | 'bodyHTML'>; path?: string; target?: SuggestTarget }) {
   const hl = useStore(s => s.settings.highlight);
   const ref = useRef<HTMLDivElement>(null);
-  const html = useMemo(() => (c.bodyHTML ? DOMPurify.sanitize(c.bodyHTML) : plainBodyHtml(c.body)), [c.bodyHTML, c.body]);
+  const html = useMemo(
+    () => (c.bodyHTML ? DOMPurify.sanitize(c.bodyHTML) : plainBodyHtml(c.body, target)),
+    [c.bodyHTML, c.body, target],
+  );
   useEffect(() => { if (hl && ref.current) void highlightBlocks(ref.current, path); }, [html, path, hl]);
   // remounting on `hl` drops highlighting done in place
   return <div key={String(hl)} ref={ref} className={`md${c.bodyHTML ? '' : ' plain'}${hl ? '' : ' nohl'}`} dangerouslySetInnerHTML={{ __html: html }} />;
@@ -133,8 +166,17 @@ export const Body = memo(function Body({ c, path }: { c: Pick<Comment, 'body' | 
 /** Highlights the code blocks GitHub left plain: no language, one it doesn't know, or a body it didn't render. */
 async function highlightBlocks(root: HTMLElement, path: string | undefined) {
   const pres = [...root.querySelectorAll('pre')].filter(p => !p.querySelector('[class*="pl-"], [class*="hljs-"]'));
-  if (!pres.length) return;
-  const { highlightHtml, resolveLang } = await import('../lib/highlight.ts');
+  const suggestions = [...root.querySelectorAll('.js-suggested-changes-blob[data-plain]')];
+  if (!pres.length && !suggestions.length) return;
+  const { highlightHtml, highlightLines, languageOf, resolveLang } = await import('../lib/highlight.ts');
+  const lang = path && languageOf(path);
+  for (const s of lang ? suggestions : []) {
+    for (const kind of ['deletion', 'addition']) {
+      const cells = [...s.querySelectorAll<HTMLElement>(`td.blob-code-${kind}`)];
+      const out = highlightLines(cells.map(c => c.textContent ?? ''), lang!);
+      if (out && s.isConnected) cells.forEach((c, i) => { c.innerHTML = out[i]; });
+    }
+  }
   for (const pre of pres) {
     const code = pre.querySelector('code') ?? pre;
     const out = highlightHtml(code.textContent ?? '', resolveLang(pre.getAttribute('lang'), path));
@@ -142,7 +184,7 @@ async function highlightBlocks(root: HTMLElement, path: string | undefined) {
   }
 }
 
-function CommentView({ c, path }: { c: Comment; path: string }) {
+function CommentView({ c, path, lines, target }: { c: Comment; path: string; lines: string[] | null; target?: SuggestTarget }) {
   const [editing, setEditing] = useState(false);
   const tmp = c.id.startsWith('tmp-');
   return (
@@ -168,6 +210,7 @@ function CommentView({ c, path }: { c: Comment; path: string }) {
         <Editor
           draftId={`edit:${c.id}`}
           initial={c.body}
+          suggest={lines}
           submitLabel="Save"
           onSubmit={async body => {
             const ok = await editComment(c.id, body);
@@ -178,7 +221,7 @@ function CommentView({ c, path }: { c: Comment; path: string }) {
         />
       ) : (
         <>
-          <Body c={c} path={path} />
+          <Body c={c} path={path} target={target} />
           <ReactionChips subjectId={c.id} reactions={c.reactions} />
         </>
       )}
@@ -186,7 +229,8 @@ function CommentView({ c, path }: { c: Comment; path: string }) {
   );
 }
 
-export const ThreadView = memo(function ThreadView({ thread, showLocation }: { thread: Thread; showLocation?: boolean }) {
+/** `rows`: the file's diff rows, for the lines a suggestion replaces. */
+export const ThreadView = memo(function ThreadView({ thread, showLocation, rows }: { thread: Thread; showLocation?: boolean; rows?: Row[] }) {
   const [open, setOpen] = useState(!thread.isResolved);
   const [replying, setReplying] = useState(false);
   const tmp = thread.id.startsWith('tmp-');
@@ -194,6 +238,16 @@ export const ThreadView = memo(function ThreadView({ thread, showLocation }: { t
   const replyLabel = useReviewLabel();
   const nPending = pendingIn([thread]);
   const first = thread.comments[0];
+  const onNew = thread.subjectType === 'LINE' && thread.line != null && thread.side === 'RIGHT' && (thread.startSide ?? 'RIGHT') === 'RIGHT';
+  const start = thread.startLine ?? thread.line ?? 0;
+  const lines = useMemo(
+    () => (onNew && rows && !thread.isOutdated ? newLines(rows, start, thread.line!) : null),
+    [onNew, rows, thread.isOutdated, start, thread.line],
+  );
+  const target = useMemo(() => {
+    const old = thread.quote ? quoteNewLines(thread.quote) : lines;
+    return onNew && old ? { lines: old, start } : undefined;
+  }, [onNew, thread.quote, lines, start]);
   const where = thread.subjectType === 'FILE'
     ? 'file'
     : thread.line != null
@@ -209,7 +263,7 @@ export const ThreadView = memo(function ThreadView({ thread, showLocation }: { t
         {nPending > 0 && <span className="chip pending" title="Only you can see pending comments until you finish your review">{nPending === thread.comments.length ? 'Pending' : `${nPending} pending`}</span>}
         {!open && first && (
           <span className="muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            <b>{first.author?.login}</b>: {first.body.slice(0, 120)}
+            <b>{first.author?.login}</b>: {previewText(first.body).slice(0, 120)}
           </span>
         )}
         <span className="spacer" />
@@ -221,11 +275,12 @@ export const ThreadView = memo(function ThreadView({ thread, showLocation }: { t
           <button className="small" onClick={() => { setOpen(true); void setResolved(thread.id, false); }}>Unresolve</button>
         )}
       </div>
-      {open && thread.comments.map(c => <CommentView key={c.id} c={c} path={thread.path} />)}
+      {open && thread.comments.map(c => <CommentView key={c.id} c={c} path={thread.path} lines={lines} target={target} />)}
       {open && !tmp && (thread.viewerCanReply || pendingReview) && (
         replying ? (
           <Editor
             draftId={`reply:${thread.id}`}
+            suggest={lines}
             submitLabel={replyLabel}
             onSubmit={async body => {
               setReplying(false);

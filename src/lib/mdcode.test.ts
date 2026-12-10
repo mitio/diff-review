@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plainBodyHtml, splitFences } from './mdcode.ts';
+import { plainBodyHtml, previewText, splitFences, suggestionFence } from './mdcode.ts';
 import { highlightHtml, resolveLang } from './highlight.ts';
 
 describe('splitFences', () => {
@@ -20,6 +20,26 @@ describe('splitFences', () => {
 describe('plainBodyHtml', () => {
   it('escapes and tags fences with their language', () => {
     expect(plainBodyHtml('<b>\n```js x\n1 < 2\n```')).toBe('<span>&lt;b&gt;</span><pre lang="js"><code>1 &lt; 2</code></pre>');
+  });
+});
+
+describe('suggestions', () => {
+  it('render as GitHub markup, old lines first', () => {
+    const html = plainBodyHtml('ok\n```suggestion\nx <\n```', { lines: ['a', 'b'], start: 7 });
+    expect(html).toContain('<div class="js-suggested-changes-blob" data-plain="">');
+    expect([...html.matchAll(/blob-num-(\w+)" data-line-number="(\d+)"/g)].map(m => `${m[1]}${m[2]}`))
+      .toEqual(['deletion7', 'deletion8', 'addition7']);
+    expect(html).toContain('<td class="blob-code-inner blob-code-addition">x &lt;</td>');
+  });
+  it('can delete every line', () => {
+    expect(plainBodyHtml('```suggestion\n```', { lines: ['a'], start: 1 })).not.toContain('addition');
+  });
+  it('fence outgrows backticks in the lines', () => {
+    expect(suggestionFence(['a', 'b'])).toBe('```suggestion\na\nb\n```');
+    expect(suggestionFence(['x = ````'])).toBe('`````suggestion\nx = ````\n`````');
+  });
+  it('preview as a label', () => {
+    expect(previewText('Try:\n```suggestion\na\n```')).toBe('Try: [suggested change]');
   });
 });
 

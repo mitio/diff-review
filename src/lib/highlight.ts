@@ -100,6 +100,21 @@ export function resolveLang(info: string | null | undefined, path?: string): str
   return (path && languageOf(path)) || 'auto';
 }
 
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Highlighted HTML per line, the lines highlighted as one text. */
+export function highlightLines(lines: string[], lang: string): string[] | null {
+  const text = lines.join('\n');
+  if (!text.trim() || text.length > MAX_BLOCK_CHARS) return null;
+  return tokenizeLines(text, lang).map((toks, i) => {
+    let at = 0;
+    return toks.map(([n, cls]) => {
+      const part = escHtml(lines[i].slice(at, (at += n)));
+      return cls ? `<span class="${cls}">${part}</span>` : part;
+    }).join('');
+  });
+}
+
 /** Highlighted HTML (highlight.js classes) for a code block in `lang` from resolveLang(). */
 export function highlightHtml(code: string, lang: string | null): string | null {
   if (!lang || !code.trim() || code.length > MAX_BLOCK_CHARS) return null;
@@ -110,12 +125,11 @@ export function highlightHtml(code: string, lang: string | null): string | null 
     return null;
   }
   if (lang === 'auto' && (tree.data?.relevance ?? 0) < 5) return null;
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const html = (n: HNode): string => {
-    if (n.type === 'text') return esc(n.value ?? '');
+    if (n.type === 'text') return escHtml(n.value ?? '');
     const inner = (n.children ?? []).map(html).join('');
     const cls = n.properties?.className?.join(' ');
-    return n.type === 'element' && cls ? `<span class="${esc(cls)}">${inner}</span>` : inner;
+    return n.type === 'element' && cls ? `<span class="${escHtml(cls)}">${inner}</span>` : inner;
   };
   return html(tree);
 }

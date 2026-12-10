@@ -89,3 +89,18 @@ function locate(model: FileModel, t: Thread): {index: number; status: 'ok' | 'mo
 
 export function locateThread(model: FileModel, t: Thread): number { return locate(model, t).index; }
 export function anchorStatus(model: FileModel, t: Thread): 'ok' | 'moved' | 'outdated' | 'unknown' { return locate(model, t).status; }
+
+/** The new-file lines `start..end` from `rows`, or null if any is missing (not loaded or not on the new side). */
+export function newLines(rows: Row[], start: number, end: number): string[] | null {
+  const out: string[] = [];
+  for (const r of rows) {
+    if (r.kind === 'del' || r.newNo === undefined || r.newNo < start || r.newNo > end) continue;
+    out[r.newNo - start] = r.text;
+  }
+  return out.length === end - start + 1 && !out.includes(undefined as never) ? out : null;
+}
+
+/** The new-file lines of a quote, or null if it skips lines. */
+export function quoteNewLines(quote: QuoteLine[]): string[] | null {
+  return quote.some(q => q.kind === 'gap') ? null : quote.filter(q => q.kind !== 'del').map(q => q.text);
+}

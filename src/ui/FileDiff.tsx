@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import type { FileModel, Item, PrFile, Row, Seg, Side, SplitItem, Thread } from '../types.ts';
 import { buildModel, lineAnchor, parsePatch, splitPairs, validRange, view, wordDiff, type RangeCheck } from '../lib/diff.ts';
-import { anchorStatus, locateThread, quoteRows } from '../lib/anchor.ts';
+import { anchorStatus, locateThread, quoteNewLines, quoteRows } from '../lib/anchor.ts';
 import { ghRepo } from '../lib/refs.ts';
 import {
   ALL, closeComposer, closeOpened, expand, fileHidden, isLocalReview, isUnchanged, isViewed, loadBigDiff, markViewed, openComposer, pendingIn, resetFolds,
@@ -419,7 +419,7 @@ function pushExtras(out: ReactNode[], ids: number[], ctx: RowCtx) {
       <tr className="inline" key={`x${idx}`}>
         <td colSpan={4}>
           <div className="box">
-            {ts?.map(t => <ThreadView key={t.id} thread={t} />)}
+            {ts?.map(t => <ThreadView key={t.id} thread={t} rows={ctx.model.rows} />)}
             {isComposer && <LineComposer path={ctx.file.path} r={ctx.composer!} model={ctx.model} />}
           </div>
         </td>
@@ -476,6 +476,7 @@ function LineComposer({ path, r, model }: { path: string; r: Extract<RangeCheck,
       path={`${path}:${r.startSide}${r.startLine}-${r.side}${r.line}`}
       label={`Comment on ${label}`}
       target={target}
+      suggest={r.side === 'RIGHT' && r.startSide === 'RIGHT' ? quoteNewLines(target.quote) : null}
       onDone={() => closeComposer(path)}
     />
   );
