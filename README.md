@@ -52,6 +52,8 @@ The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/
   Folder, category and glob rules apply to every PR in the repo.
 - **Overview**: files grouped by category and by folder, with churn, viewed progress and bulk actions.
 - **CI**: the checks of the head commit, failing first; the chip polls while checks are running.
+- **Find** (`⌘F`) searches the diff's lines, including those not rendered yet on large diffs, and jumps to them.
+  `⌘G`/`⇧⌘G` or Enter/⇧Enter step through matches; `⌘F` again in the bar opens the browser's own find.
 - **Syntax highlighting** (`y` toggles; includes HCL / Terraform) runs in a web worker and never blocks scrolling.
 - **The URL holds the view** (tab, focused group, filter, current file), so back/forward and links work.
   Unified/split, context and font size are preferences and stay as you set them.

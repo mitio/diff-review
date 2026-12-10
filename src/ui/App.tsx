@@ -18,6 +18,7 @@ import { HomeIcon, UserLink, relTime } from './bits.tsx';
 import { setScrollRoot } from './Lazy.tsx';
 import { onMainScroll, openFile, scrollToFile } from './nav.ts';
 import { Finder, openFinder } from './Finder.tsx';
+import { FindBar } from './Find.tsx';
 import { EmojiTextarea } from './EmojiTextarea.tsx';
 import { CONTEXTS, SHORTCUTS, kbd, toggleSidebar, useKeys, type ShortcutId } from './keys.ts';
 
@@ -105,6 +106,7 @@ function Main({ tab }: { tab: Tab }) {
       <main className="main" ref={ref} onScroll={onScrollThrottled}>
         <DiffStream />
       </main>
+      <FindBar />
       {tab === 'overview' && <div className="overlay"><Overview /></div>}
       {tab === 'conversation' && isPr(useStore.getState().ref) && <div className="overlay"><Conversation /></div>}
     </div>

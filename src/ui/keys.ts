@@ -131,6 +131,7 @@ export const SHORTCUTS = [
       refresh: { keys: ['r'], label: 'refresh comments and viewed state', run: () => void refresh(true) },
       submit: { keys: ['f'], label: 'finish the review (local: export the comments)', run: s => useStore.setState({ submitOpen: !s.submitOpen }) },
       send: { keys: ['⌘↵'], label: 'send the comment or review being written' },
+      find: { keys: ['⌘F'], label: 'find in the diff, ⌘G / ⇧⌘G next / previous; ⌘F again: the browser’s find' },
       help: { keys: ['?'], label: 'this help', run: s => useStore.setState({ help: !s.help }) },
     },
   },

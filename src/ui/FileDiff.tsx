@@ -9,6 +9,7 @@ import {
 } from './store.ts';
 import { kbd } from './keys.ts';
 import { Lazy } from './Lazy.tsx';
+import { publishFind } from './Find.tsx';
 import { NewComment, ThreadView } from './Thread.tsx';
 import { Chevron, StatusLetter } from './bits.tsx';
 import { requestHighlight, useHighlight, type RowToks } from './hl.ts';
@@ -302,6 +303,20 @@ function DiffBody({ file, model, threads, composer, hlReady, outlined }: BodyPro
   const chunks: Array<Array<Item | SplitItem>> = [];
   for (let i = 0; i < list.length; i += CHUNK) chunks.push(list.slice(i, i + CHUNK));
 
+  useEffect(() => {
+    const order: number[] = [];
+    const chunkOf = new Map<number, number>();
+    list.forEach((it, p) => {
+      const ids = it.kind === 'row' ? [it.idx] : it.kind === 'pair' ? [it.left, it.right] : [];
+      for (const idx of ids) {
+        if (idx == null || chunkOf.has(idx)) continue;
+        order.push(idx);
+        chunkOf.set(idx, Math.floor(p / CHUNK));
+      }
+    });
+    return publishFind(path, { texts: model.rows.map(r => r.text), order, chunkOf });
+  }, [list, model, path]);
+
   const foldAt = useMemo(() => new Map(folds.map(f => [f.start, f])), [folds]);
   const ctx: RowCtx = {
     file, model, byRow: byRow.m, composer: sel, dragging: !!drag, partner, split: viewMode === 'split', toks, hlOn, anyLine,
@@ -322,7 +337,7 @@ function DiffBody({ file, model, threads, composer, hlReady, outlined }: BodyPro
         </div>
       )}
       {chunks.map((c, i) => (
-        <Lazy key={i} estimate={c.length * 18} eager={i === 0 && list.length < 200}>
+        <Lazy key={i} chunk={i} estimate={c.length * 18} eager={i === 0 && list.length < 200}>
           {() => <Chunk items={c} ctx={ctx} />}
         </Lazy>
       ))}

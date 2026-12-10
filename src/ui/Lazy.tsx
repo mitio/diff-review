@@ -28,7 +28,8 @@ export function setScrollRoot(el: Element | null) {
   for (const t of farCbs.keys()) farObs.observe(t);
 }
 
-export function Lazy({ estimate, children, eager = false }: { estimate: number; children: () => ReactNode; eager?: boolean }) {
+/** `chunk` marks the placeholder, so find can scroll a chunk into view to mount it. */
+export function Lazy({ estimate, children, eager = false, chunk }: { estimate: number; children: () => ReactNode; eager?: boolean; chunk?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(eager);
   const height = useRef<number | null>(null);
@@ -55,7 +56,7 @@ export function Lazy({ estimate, children, eager = false }: { estimate: number; 
   });
 
   return (
-    <div ref={ref} style={on ? undefined : { height: height.current ?? estimate }}>
+    <div ref={ref} data-chunk={chunk} style={on ? undefined : { height: height.current ?? estimate }}>
       {on ? children() : null}
     </div>
   );

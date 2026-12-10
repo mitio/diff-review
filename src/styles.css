@@ -480,3 +480,15 @@ button.chip { cursor: pointer; font: inherit; font-size: 12px; }
 }
 .foldchip .add { color: var(--add-fg); }
 .foldchip .del { color: var(--del-fg); }
+
+/* find in diff */
+.findbar {
+  position: absolute; top: 38px; right: 18px; z-index: 8; display: flex; align-items: center; gap: 4px; padding: 4px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+}
+.findbar input { width: 220px; }
+.findbar .count { min-width: 64px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.findbar button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.findbar button.up .chev { transform: rotate(-90deg); }
+::highlight(find) { background-color: #ffe58a; color: #1f2328; }
+::highlight(find-current) { background-color: #ff9632; color: #1f2328; }
