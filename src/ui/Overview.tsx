@@ -4,7 +4,7 @@ import { categorize, CATEGORIES, CATEGORY_LABELS, folderKey, summarize } from '.
 import {
   addRule, fileHidden, isViewed, markViewed, removeRule, toggleFileHidden, updateSettings, useStore, type Focus,
 } from './store.ts';
-import { StatusLetter } from './bits.tsx';
+import { Chevron, StatusLetter } from './bits.tsx';
 import { goToFile } from './nav.ts';
 
 export function Overview() {
@@ -116,7 +116,7 @@ function GroupTable({ groups, label, dot, focusOf, hideRule }: {
           return [
             <tr key={g.key} className={`grp${allHidden ? ' all-hidden' : ''}`} onClick={() => toggle(g.key)}>
               <td className="gname" title={g.key}>
-                <span className="faint">{open.has(g.key) ? '▾ ' : '▸ '}</span>
+                <span className="caret"><Chevron open={open.has(g.key)} /></span>
                 {dot && <span className="catdot" style={{ background: `var(--cat-${g.key})`, marginRight: 5 }} />}
                 {label(g.key)}
                 {g.hidden > 0 && <span className="faint"> · {g.hidden} hidden</span>}

@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
 import type { Comment, NewThread, Thread } from '../types.ts';
 import { createThread, draftKey, editComment, isLocalReview, pendingIn, removeComment, reply, setResolved, useStore } from './store.ts';
-import { UserLink, relTime } from './bits.tsx';
+import { Chevron, UserLink, relTime } from './bits.tsx';
 import { plainBodyHtml } from '../lib/mdcode.ts';
 import { EmojiTextarea } from './EmojiTextarea.tsx';
 import { AddReaction, ReactionChips } from './Reactions.tsx';
@@ -202,7 +202,7 @@ export const ThreadView = memo(function ThreadView({ thread, showLocation }: { t
   return (
     <div className={`thread${thread.isResolved ? ' resolved' : ''}${open ? '' : ' collapsed'}${nPending ? ' pending' : ''}`}>
       <div className="thead">
-        <button className="link" onClick={() => setOpen(!open)}>{open ? '▾' : '▸'}</button>
+        <button className="link caret" title={open ? 'Collapse' : 'Expand'} onClick={() => setOpen(!open)}><Chevron open={open} /></button>
         {(showLocation || thread.isOutdated) && <span className="muted">{where}</span>}
         {thread.isOutdated && <span className="chip warn">outdated</span>}
         {thread.isResolved && <span className="chip">resolved</span>}

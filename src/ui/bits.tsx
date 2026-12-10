@@ -39,3 +39,23 @@ export function relTime(iso: string) {
   if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
   return new Date(iso).toISOString().slice(0, 10);
 }
+
+/** Points right when closed, down when open. */
+export function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg className={`chev${open ? ' open' : ''}`} viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+      <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function HomeIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path
+        d="M2.25 6.75 8 2l5.75 4.75v6.5a.75.75 0 0 1-.75.75H10V9.5H6V14H3a.75.75 0 0 1-.75-.75Z"
+        fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

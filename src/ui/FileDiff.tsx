@@ -10,7 +10,7 @@ import {
 import { kbd } from './keys.ts';
 import { Lazy } from './Lazy.tsx';
 import { NewComment, ThreadView } from './Thread.tsx';
-import { StatusLetter } from './bits.tsx';
+import { Chevron, StatusLetter } from './bits.tsx';
 import { requestHighlight, useHighlight, type RowToks } from './hl.ts';
 import { languageOf, type Tok } from '../lib/languages.ts';
 import { outline } from '../lib/outline.ts';
@@ -135,7 +135,7 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
   return (
     <section className={`file${collapsed ? ' collapsed' : ''}${isCurrent ? ' current' : ''}`} data-path={path}>
       <header className="fhead">
-        <span className="caret" onClick={() => setCollapsed(path, !collapsed)}>{collapsed ? '▸' : '▾'}</span>
+        <span className="caret" onClick={() => setCollapsed(path, !collapsed)}><Chevron open={!collapsed} /></span>
         <StatusLetter status={file.status} />
         <span className="path" title={path} onClick={() => setCollapsed(path, !collapsed)}>
           <bdi>{file.previousPath ? `${file.previousPath} → ${path}` : path}</bdi>
@@ -442,7 +442,7 @@ function FoldCaret({ idx, ctx }: { idx: number; ctx: RowCtx }) {
         setFolds(ctx.file.path, { [idx]: !on });
       }}
     >
-      {on ? '▸' : '▾'}
+      <Chevron open={!on} />
     </span>
   );
 }

@@ -116,6 +116,8 @@ button.danger { color: var(--del-fg); }
 button.small, .btn.small { height: 20px; padding: 0 6px; font-size: 12px; }
 button.link { background: none; border: none; color: var(--accent); padding: 0 2px; height: auto; }
 button.icon, .btn.icon { padding: 0 5px; }
+a.btn.icon { color: var(--fg-muted); }
+a.btn.icon:hover { color: var(--fg); text-decoration: none; }
 
 input[type=text], input:not([type]), select, textarea {
   background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
@@ -187,7 +189,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .frow input[type=checkbox] { margin: 0; flex: none; }
 .frow .count { font-size: 11px; color: var(--fg-faint); }
 .grow { font-weight: 600; color: var(--fg-muted); }
-.grow .caret { width: 10px; flex: none; color: var(--fg-faint); font-size: 10px; }
+.caret { display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--fg-muted); cursor: pointer; }
+.grow .caret { width: 12px; }
+.chev { transition: transform .1s; }
+.chev.open { transform: rotate(90deg); }
 .status { font: 600 10px var(--mono); width: 12px; text-align: center; flex: none; }
 .status-A { color: var(--add-fg); }
 .status-D { color: var(--del-fg); }
@@ -238,7 +243,7 @@ table.groups .acts button { margin-left: 2px; }
 .file.collapsed .fhead { border-bottom: none; border-radius: 6px; }
 .fhead .path { font: 600 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; direction: rtl; text-align: left; }
 .fhead .path bdi { direction: ltr; unicode-bidi: isolate; }
-.fhead .caret { width: 16px; color: var(--fg-muted); cursor: pointer; }
+.fhead .caret { width: 16px; height: 20px; }
 .fhead label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .fnote { padding: 8px 12px; color: var(--fg-muted); font-size: 12px; }
 
@@ -284,6 +289,9 @@ table.groups .acts button { margin-left: 2px; }
 .thead { display: flex; gap: 6px; align-items: center; padding: 3px 8px; background: var(--bg-soft); border-bottom: 1px solid var(--border-soft); font-size: 12px; border-radius: 6px 6px 0 0; }
 .thread.collapsed .thead { border-bottom: none; border-radius: 6px; }
 .thead .spacer { flex: 1; }
+.thead button.caret { width: 16px; height: 16px; padding: 0; color: var(--fg-muted); }
+.thead button.caret:hover { background: var(--bg-hover); }
+table.groups .caret { width: 12px; margin-right: 4px; vertical-align: -1px; }
 .comment { padding: 6px 10px; border-bottom: 1px solid var(--border-soft); }
 .comment:last-child { border-bottom: none; }
 .comment .meta { display: flex; gap: 6px; align-items: center; font-size: 12px; margin-bottom: 2px; }
@@ -442,8 +450,9 @@ button.chip { cursor: pointer; font: inherit; font-size: 12px; }
 .diff td.sign { position: relative; }
 .diff .fold {
   position: absolute; inset: 0; background: inherit; color: var(--fg-muted); cursor: pointer; text-align: center;
-  opacity: 0; font-size: 10px; line-height: inherit;
+  opacity: 0; display: flex; align-items: center; justify-content: center;
 }
+.diff .fold .chev { width: 10px; height: 10px; }
 .diff td.num .fold { inset: 0 -1px 0 auto; width: 12px; }
 .diff tr:hover .fold, .diff .fold.on { opacity: 1; }
 .diff .fold:hover { color: var(--accent); }

@@ -14,7 +14,7 @@ import { Sidebar } from './Sidebar.tsx';
 import { Overview } from './Overview.tsx';
 import { FileBlock } from './FileDiff.tsx';
 import { ThreadView } from './Thread.tsx';
-import { UserLink, relTime } from './bits.tsx';
+import { HomeIcon, UserLink, relTime } from './bits.tsx';
 import { setScrollRoot } from './Lazy.tsx';
 import { onMainScroll, openFile, scrollToFile } from './nav.ts';
 import { Finder, openFinder } from './Finder.tsx';
@@ -229,7 +229,7 @@ function LocalTopBar() {
   const r = pr.ref;
   return (
     <div className="topbar">
-      <a className="btn icon" href="/" onClick={onLinkClick} title={`Home: recent reviews (${kbd('home')})`}>⌂</a>
+      <a className="btn icon" href="/" onClick={onLinkClick} title={`Home: recent reviews (${kbd('home')})`}><HomeIcon /></a>
       {gh
         ? <a className="title" href={gh} target="_blank" rel="noreferrer" title={pr.title}>{pr.title}</a>
         : <span className="title" title={pr.title}>{pr.title}</span>}
@@ -321,7 +321,7 @@ function PrTopBar() {
   const nViewed = pr.files.filter(f => isViewed(viewed[f.path])).length;
   return (
     <div className="topbar">
-      <a className="btn icon" href="/" onClick={onLinkClick} title={`Home: recent reviews (${kbd('home')})`}>⌂</a>
+      <a className="btn icon" href="/" onClick={onLinkClick} title={`Home: recent reviews (${kbd('home')})`}><HomeIcon /></a>
       <a className="title" href={pr.url} target="_blank" rel="noreferrer" title={pr.title}>{pr.title}</a>
       <a className="muted" href={pr.url} target="_blank" rel="noreferrer">#{isPr(pr.ref) ? pr.ref.number : ''}</a>
       <span className={`chip ${pr.isDraft ? 'draft' : `state-${pr.state}`}`}>{pr.isDraft ? 'Draft' : pr.state.toLowerCase()}</span>

@@ -5,7 +5,7 @@ import {
   addRule, closeOpened, fileHidden, pendingIn, openedFiles, isViewed, markViewed, matchesFilter, matchesFocus, toggleFileHidden, updateSettings, useStore,
   type Grouping,
 } from './store.ts';
-import { MiniBar, StatusLetter } from './bits.tsx';
+import { Chevron, MiniBar, StatusLetter } from './bits.tsx';
 import { goToFile } from './nav.ts';
 import { kbd } from './keys.ts';
 
@@ -175,7 +175,7 @@ function Group({ label, files, depth, children, dot, onHide }: {
   return (
     <>
       <div className="frow grow" style={{ paddingLeft: 4 + depth * 12 }} onClick={() => setOpen(!open)}>
-        <span className="caret">{open ? '▾' : '▸'}</span>
+        <span className="caret"><Chevron open={open} /></span>
         <input
           type="checkbox"
           checked={all}
