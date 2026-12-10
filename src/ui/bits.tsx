@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import type { PrFile, User } from '../types.ts';
+import { toast } from './store.ts';
 
 const LETTER: Record<PrFile['status'], string> = {
   added: 'A', removed: 'D', modified: 'M', renamed: 'R', copied: 'C', changed: 'M', unchanged: '·',
@@ -69,4 +71,23 @@ export function CommentIcon() {
       />
     </svg>
   );
+}
+
+/** Copies a comment's Markdown source. */
+export function CopyButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(false), 1200);
+    return () => clearTimeout(t);
+  }, [done]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setDone(true);
+    } catch (e) {
+      toast(`Copy failed: ${e instanceof Error ? e.message : String(e)}`, true);
+    }
+  };
+  return <button className="small" title="Copy the Markdown" onClick={() => void copy()}>{done ? 'Copied' : 'Copy'}</button>;
 }

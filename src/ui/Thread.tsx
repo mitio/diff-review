@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
 import type { Comment, NewThread, Row, Thread } from '../types.ts';
 import { createThread, draftKey, editComment, isLocalReview, pendingIn, removeComment, reply, setResolved, useStore } from './store.ts';
-import { Chevron, UserLink, relTime } from './bits.tsx';
+import { Chevron, CopyButton, UserLink, relTime } from './bits.tsx';
 import { plainBodyHtml, previewText, suggestionFence, type SuggestTarget } from '../lib/mdcode.ts';
 import { newLines, quoteNewLines } from '../lib/anchor.ts';
 import { EmojiTextarea } from './EmojiTextarea.tsx';
@@ -199,6 +199,7 @@ function CommentView({ c, path, lines, target }: { c: Comment; path: string; lin
         {c.state === 'PENDING' && <span className="chip pending" title="Only you can see this until you finish your review">Pending</span>}
         <span className="spacer" />
         {!tmp && <AddReaction subjectId={c.id} reactions={c.reactions} canReact={c.canReact} />}
+        {!editing && <CopyButton text={c.body} />}
         {c.viewerCanUpdate && !editing && <button className="small" onClick={() => setEditing(true)}>Edit</button>}
         {c.viewerCanDelete && !editing && (
           <button className="small danger" onClick={() => { if (confirm('Delete this comment?')) void removeComment(c.id); }}>

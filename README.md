@@ -65,7 +65,7 @@ The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/
   wherever focus is; `j/k` files, `t` go to any file, `/` filter, `m/M` views, `v` viewed +
   next, `x` collapse, `e` expand all lines, `z` outline, `c` file comment, `f` finish review, `s` split/unified,
   `[ ]` context, `- =` font, `y` highlighting, `i` comments, `h` home, `b` file list, `r` refresh, `?` help.
-- **Comments** render GitHub's Markdown with syntax-highlighted code blocks, and `:` autocompletes emoji (fuzzy: `:thup` → 👍).
+- **Comments** render GitHub's Markdown with syntax-highlighted code blocks, and `:` autocompletes emoji (fuzzy: `:thup` → 👍); **Copy** on each one copies its Markdown.
 
 `npm test` runs the unit tests and `npm run typecheck` runs the type checker. Design and decisions: `docs/plan.md`.
 
