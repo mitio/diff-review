@@ -65,8 +65,8 @@ func validRef(s string) bool {
 
 // safeInt mirrors Number.isSafeInteger after Number(digits).
 func safeInt(digits string) (int, bool) {
-	n, err := strconv.ParseInt(digits, 10, 64)
-	return int(n), err == nil && n <= 1<<53-1
+	n, err := strconv.Atoi(digits)
+	return n, err == nil && int64(n) <= 1<<53-1
 }
 
 // ParseAppPath parses an app path plus its query (parseAppPath), ignoring the tab.
