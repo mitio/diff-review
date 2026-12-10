@@ -53,6 +53,9 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
   const outlined = useStore(s => !!s.outline[path]);
   const localReview = useStore(s => isLocalReview(s));
   const [forceBig, setForceBig] = useState(false);
+  const showComments = useStore(s => s.settings.comments);
+  const [peekFile, setPeekFile] = useState(false);
+  const threadsShown = showComments || peekFile;
   const ghUrl = githubBlobUrl(pr, path);
 
   const collapsed = collapsedOverride ?? isViewed(viewed);
@@ -98,7 +101,7 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
   let body: ReactNode = null;
   if (!collapsed) {
     if (model && (changed <= BIG || forceBig)) {
-      body = <DiffBody file={file} model={model} threads={lineThreads} composer={composer} hlReady={blob !== 'loading'} outlined={outlined} />;
+      body = <DiffBody file={file} model={model} threads={lineThreads} composer={composer} hlReady={blob !== 'loading'} outlined={outlined} allThreads={threadsShown} />;
     } else if (model) {
       body = (
         <div className="fnote">
@@ -149,7 +152,9 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
         )}
         {viewed === 'DISMISSED' && <span className="chip warn">changed since viewed</span>}
         {hidden && <span className="chip">hidden</span>}
-        {threads.length > 0 && <span className="chip" title="threads">💬 {threads.length}</span>}
+        {threads.length > 0 && (showComments
+          ? <span className="chip" title="threads">💬 {threads.length}</span>
+          : <button className={`chip${peekFile ? ' on' : ''}`} title={peekFile ? "Hide this file's comments" : "Show this file's comments"} onClick={() => setPeekFile(!peekFile)}>💬 {threads.length}</button>)}
         {pendingIn(threads) > 0 && <span className="chip pending" title="Pending comments: only you can see them until you finish your review">{pendingIn(threads)} pending</span>}
         {blob === 'loading' && !collapsed && <span className="faint" title="loading full file for context">…</span>}
         {expandBtn && !collapsed && (
@@ -182,9 +187,9 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
         )}
         {unchanged && threads.length === 0 && <button className="small" title="Close this file" onClick={() => closeOpened(path)}>Close</button>}
       </header>
-      {!collapsed && (fileThreads.length > 0 || composer?.kind === 'file') && (
+      {!collapsed && ((threadsShown && fileThreads.length > 0) || composer?.kind === 'file') && (
         <div className="file-threads">
-          {fileThreads.map(t => <ThreadView key={t.id} thread={t} showLocation />)}
+          {threadsShown && fileThreads.map(t => <ThreadView key={t.id} thread={t} showLocation />)}
           {composer?.kind === 'file' && (
             <NewComment
               path={path}
@@ -202,6 +207,8 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
 
 interface BodyProps {
   file: PrFile; model: FileModel; threads: Thread[]; composer: ComposerTarget | undefined; hlReady: boolean; outlined: boolean;
+  /** threads show inline; else only those of peeked lines */
+  allThreads: boolean;
 }
 
 const NO_FOLDS: Record<number, boolean> = {};
@@ -223,8 +230,14 @@ function useFolds(model: FileModel, path: string, toks: RowToks | undefined, out
   return { folds, isFolded };
 }
 
-function DiffBody({ file, model, threads, composer, hlReady, outlined }: BodyProps) {
+function DiffBody({ file, model, threads, composer, hlReady, outlined, allThreads }: BodyProps) {
   const path = file.path;
+  const [peek, setPeek] = useState<ReadonlySet<number>>(() => new Set());
+  const togglePeek = (idx: number) => setPeek(p => {
+    const next = new Set(p);
+    if (!next.delete(idx)) next.add(idx);
+    return next;
+  });
   const hlOn = useStore(s => s.settings.highlight) && hlReady;
   const toks = useHighlight(model, path, hlOn);
   const { folds, isFolded } = useFolds(model, path, toks, outlined);
@@ -320,7 +333,7 @@ function DiffBody({ file, model, threads, composer, hlReady, outlined }: BodyPro
   const foldAt = useMemo(() => new Map(folds.map(f => [f.start, f])), [folds]);
   const ctx: RowCtx = {
     file, model, byRow: byRow.m, composer: sel, dragging: !!drag, partner, split: viewMode === 'split', toks, hlOn, anyLine,
-    readOnly: unchanged && !anyLine, foldAt, folded,
+    readOnly: unchanged && !anyLine, foldAt, folded, threadsOn: allThreads, peek, togglePeek,
   };
 
   return (
@@ -331,7 +344,7 @@ function DiffBody({ file, model, threads, composer, hlReady, outlined }: BodyPro
           <div className="fnote">{lineComposer.reason}</div>
         </div>
       )}
-      {byRow.orphans.length > 0 && (
+      {allThreads && byRow.orphans.length > 0 && (
         <div className="file-threads">
           {byRow.orphans.map(t => <ThreadView key={t.id} thread={t} showLocation />)}
         </div>
@@ -389,6 +402,10 @@ interface RowCtx {
   /** foldable blocks by opener row, and the folded ones */
   foldAt: Map<number, Fold>;
   folded: Map<number, Fold>;
+  /** threads show inline; when off, lines in `peek` still show theirs */
+  threadsOn: boolean;
+  peek: ReadonlySet<number>;
+  togglePeek: (idx: number) => void;
 }
 
 function Chunk({ items, ctx }: { items: Array<Item | SplitItem>; ctx: RowCtx }) {
@@ -420,14 +437,17 @@ function Chunk({ items, ctx }: { items: Array<Item | SplitItem>; ctx: RowCtx }) 
   );
 }
 
+/** The threads under a line: its own, and on a folded block's first line those of the lines folded away. */
+function threadsAt(idx: number, ctx: RowCtx): Thread[] | undefined {
+  const f = ctx.folded.get(idx);
+  let ts = ctx.byRow.get(idx);
+  if (f) for (const [i, more] of ctx.byRow) if (i > f.start && i <= f.end) ts = [...(ts ?? []), ...more];
+  return ts;
+}
+
 function pushExtras(out: ReactNode[], ids: number[], ctx: RowCtx) {
   for (const idx of ids) {
-    const f = ctx.folded.get(idx);
-    let ts = ctx.byRow.get(idx);
-    if (f) {
-      // threads on folded lines show under the block's first line
-      for (const [i, more] of ctx.byRow) if (i > f.start && i <= f.end) ts = [...(ts ?? []), ...more];
-    }
+    const ts = ctx.threadsOn || ctx.peek.has(idx) ? threadsAt(idx, ctx) : undefined;
     const isComposer = ctx.composer && !ctx.dragging && ctx.composer.endIdx === idx;
     if (!ts && !isComposer) continue;
     out.push(
@@ -471,6 +491,24 @@ function FoldChip({ idx, ctx }: { idx: number; ctx: RowCtx }) {
       ⋯ {n} line{n === 1 ? '' : 's'}
       {f.add > 0 && <span className="add"> +{f.add}</span>}
       {f.del > 0 && <span className="del"> −{f.del}</span>}
+    </button>
+  );
+}
+
+/** With comments hidden: how many threads a line has; a click shows or hides them. */
+function ThreadChip({ idx, ctx }: { idx: number; ctx: RowCtx }) {
+  if (ctx.threadsOn) return null;
+  const ts = threadsAt(idx, ctx);
+  if (!ts?.length) return null;
+  const n = ts.reduce((k, t) => k + t.comments.length, 0);
+  const on = ctx.peek.has(idx);
+  return (
+    <button
+      className={`foldchip threadchip${on ? ' on' : ''}${pendingIn(ts) ? ' pending' : ''}`}
+      title={`${on ? 'Hide' : 'Show'} ${n} comment${n === 1 ? '' : 's'} (${kbd('comments')}: all on / off)`}
+      onClick={() => ctx.togglePeek(idx)}
+    >
+      💬 {n}
     </button>
   );
 }
@@ -573,7 +611,12 @@ function Code({ row, idx, ctx, pane }: { row: Row; idx: number; ctx: RowCtx; pan
     <>
       {content}
       {row.cr && <span className="faint" title="CRLF line ending">␍</span>}
-      {(!pane || (pane === 'right') === (row.kind !== 'del')) && <FoldChip idx={idx} ctx={ctx} />}
+      {(!pane || (pane === 'right') === (row.kind !== 'del')) && (
+        <>
+          <FoldChip idx={idx} ctx={ctx} />
+          <ThreadChip idx={idx} ctx={ctx} />
+        </>
+      )}
     </>
   );
 }

@@ -30,10 +30,12 @@ export interface Settings {
   sidebar: boolean;
   sidebarWidth: number;
   highlight: boolean;
+  /** comment threads shown in the diff; off, each commented line shows a chip instead */
+  comments: boolean;
 }
 export const ALL = 1e9;
 const DEFAULT_SETTINGS: Settings = {
-  viewMode: 'unified', context: 10, fontSize: 12, grouping: 'tree', folderDepth: 2, showHidden: false, sidebar: true, sidebarWidth: 300, highlight: true,
+  viewMode: 'unified', context: 10, fontSize: 12, grouping: 'tree', folderDepth: 2, showHidden: false, sidebar: true, sidebarWidth: 300, highlight: true, comments: true,
 };
 
 export type ComposerTarget =

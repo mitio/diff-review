@@ -47,6 +47,8 @@ The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/
   immediately, separately from your draft review.
 - **Suggested changes** render as diffs. In a comment on new lines, **Suggest change** (⌘G) inserts the lines as a
   ` ```suggestion ` block to edit; it works in local reviews too.
+- **Comments on / off** (`i`, or the comment button in the top bar) hides the threads in the diff; each commented
+  line keeps a 💬 chip that shows just its threads, and the file header's 💬 chip shows the whole file's.
 - **Reactions** on comments, review summaries and the description, as on GitHub (not on pending comments).
 - **Viewed** state syncs with GitHub. **Hide** is local: per file, folder, category or glob (Overview → Hidden rules).
   Folder, category and glob rules apply to every PR in the repo.
@@ -60,7 +62,7 @@ The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/
 - **Keys** (Shift applies a file key to all files): `↓ ↑`, `Space`/`⇧Space`, `J/K` half page and `g/G` scroll the view
   wherever focus is; `j/k` files, `t` go to any file, `/` filter, `m/M` views, `v` viewed +
   next, `x` collapse, `e` expand all lines, `z` outline, `c` file comment, `f` finish review, `s` split/unified,
-  `[ ]` context, `- =` font, `y` highlighting, `h` home, `b` file list, `r` refresh, `?` help.
+  `[ ]` context, `- =` font, `y` highlighting, `i` comments, `h` home, `b` file list, `r` refresh, `?` help.
 - **Comments** render GitHub's Markdown with syntax-highlighted code blocks, and `:` autocompletes emoji (fuzzy: `:thup` → 👍).
 
 `npm test` runs the unit tests and `npm run typecheck` runs the type checker. Design and decisions: `docs/plan.md`.

@@ -59,3 +59,14 @@ export function HomeIcon() {
     </svg>
   );
 }
+
+export function CommentIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path
+        d="M2.75 2.5h10.5a.75.75 0 0 1 .75.75v7.5a.75.75 0 0 1-.75.75H8.5L5 14v-2.5H2.75a.75.75 0 0 1-.75-.75v-7.5a.75.75 0 0 1 .75-.75Z"
+        fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

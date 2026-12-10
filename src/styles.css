@@ -492,3 +492,8 @@ button.chip { cursor: pointer; font: inherit; font-size: 12px; }
 .findbar button.up .chev { transform: rotate(-90deg); }
 ::highlight(find) { background-color: #ffe58a; color: #1f2328; }
 ::highlight(find-current) { background-color: #ff9632; color: #1f2328; }
+.foldchip.threadchip { color: var(--accent); }
+.foldchip.threadchip.pending { color: var(--pending); border-color: var(--pending); }
+.foldchip.threadchip.on { background: var(--accent-soft); border-color: var(--accent); }
+.fhead button.chip { cursor: pointer; }
+.fhead button.chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }

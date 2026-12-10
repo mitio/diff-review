@@ -14,7 +14,7 @@ import { Sidebar } from './Sidebar.tsx';
 import { Overview } from './Overview.tsx';
 import { FileBlock } from './FileDiff.tsx';
 import { ThreadView } from './Thread.tsx';
-import { HomeIcon, UserLink, relTime } from './bits.tsx';
+import { CommentIcon, HomeIcon, UserLink, relTime } from './bits.tsx';
 import { setScrollRoot } from './Lazy.tsx';
 import { onMainScroll, openFile, scrollToFile } from './nav.ts';
 import { Finder, openFinder } from './Finder.tsx';
@@ -207,6 +207,7 @@ function ViewControls({ conversation }: { conversation: boolean }) {
         <button className={settings.viewMode === 'unified' ? 'on' : ''} onClick={() => updateSettings({ viewMode: 'unified' })}>Unified</button>
         <button className={settings.viewMode === 'split' ? 'on' : ''} onClick={() => updateSettings({ viewMode: 'split' })}>Split</button>
       </span>
+      <button className={`icon${settings.comments ? ' on' : ''}`} onClick={() => updateSettings({ comments: !settings.comments })} title={`Comments in the diff on / off (${kbd('comments')})`}><CommentIcon /></button>
       <select value={settings.context} onChange={e => updateSettings({ context: Number(e.target.value) })} title={`Context lines (${kbd('context')})`}>
         {CONTEXTS.map(c => <option key={c} value={c}>{c >= ALL ? 'all lines' : `${c} lines`}</option>)}
       </select>
