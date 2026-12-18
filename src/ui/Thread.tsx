@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
 import type { Comment, NewThread, Row, Thread } from '../types.ts';
-import { createThread, draftKey, editComment, isLocalReview, pendingIn, removeComment, reply, setResolved, useStore } from './store.ts';
-import { Chevron, CopyButton, UserLink, relTime } from './bits.tsx';
+import { createThread, draftKey, editComment, exportThreads, isLocalReview, pendingIn, removeComment, reply, setResolved, useStore } from './store.ts';
+import { COPY_CONTEXT, Chevron, CopyButton, UserLink, contextTitle, relTime } from './bits.tsx';
 import { plainBodyHtml, previewText, suggestionFence, type SuggestTarget } from '../lib/mdcode.ts';
 import { newLines, quoteNewLines } from '../lib/anchor.ts';
 import { EmojiTextarea } from './EmojiTextarea.tsx';
@@ -184,7 +184,8 @@ async function highlightBlocks(root: HTMLElement, path: string | undefined) {
   }
 }
 
-function CommentView({ c, path, lines, target }: { c: Comment; path: string; lines: string[] | null; target?: SuggestTarget }) {
+function CommentView({ c, thread, lines, target }: { c: Comment; thread: Thread; lines: string[] | null; target?: SuggestTarget }) {
+  const path = thread.path;
   const [editing, setEditing] = useState(false);
   const tmp = c.id.startsWith('tmp-');
   return (
@@ -199,7 +200,7 @@ function CommentView({ c, path, lines, target }: { c: Comment; path: string; lin
         {c.state === 'PENDING' && <span className="chip pending" title="Only you can see this until you finish your review">Pending</span>}
         <span className="spacer" />
         {!tmp && <AddReaction subjectId={c.id} reactions={c.reactions} canReact={c.canReact} />}
-        {!editing && <CopyButton text={c.body} />}
+        {!editing && !tmp && <CopyButton label={COPY_CONTEXT} title={contextTitle('this comment')} text={() => exportThreads([thread], c.id)} />}
         {c.viewerCanUpdate && !editing && <button className="small" onClick={() => setEditing(true)}>Edit</button>}
         {c.viewerCanDelete && !editing && (
           <button className="small danger" onClick={() => { if (confirm('Delete this comment?')) void removeComment(c.id); }}>
@@ -269,6 +270,7 @@ export const ThreadView = memo(function ThreadView({ thread, showLocation, rows 
         )}
         <span className="spacer" />
         <span className="faint">{thread.comments.length}</span>
+        {thread.comments.length > 1 && !tmp && <CopyButton label="Copy thread" title={contextTitle('this thread')} text={() => exportThreads([thread])} />}
         {thread.viewerCanResolve && !thread.isResolved && (
           <button className="small" onClick={() => { setOpen(false); void setResolved(thread.id, true); }}>Resolve</button>
         )}
@@ -276,7 +278,7 @@ export const ThreadView = memo(function ThreadView({ thread, showLocation, rows 
           <button className="small" onClick={() => { setOpen(true); void setResolved(thread.id, false); }}>Unresolve</button>
         )}
       </div>
-      {open && thread.comments.map(c => <CommentView key={c.id} c={c} path={thread.path} lines={lines} target={target} />)}
+      {open && thread.comments.map(c => <CommentView key={c.id} c={c} thread={thread} lines={lines} target={target} />)}
       {open && !tmp && (thread.viewerCanReply || pendingReview) && (
         replying ? (
           <Editor

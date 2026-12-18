@@ -5,13 +5,13 @@ import { anchorStatus, locateThread, quoteNewLines, quoteRows } from '../lib/anc
 import { ghRepo } from '../lib/refs.ts';
 import {
   ALL, closeComposer, closeOpened, expand, fileHidden, isLocalReview, isUnchanged, isViewed, loadBigDiff, markViewed, openComposer, pendingIn, resetFolds,
-  setCollapsed, setExpandedAll, setFolds, setLocalOutdated, toast, toggleFileHidden, toggleOutline, useStore, type ComposerTarget,
+  exportThreads, setCollapsed, setExpandedAll, setFolds, setLocalOutdated, toast, toggleFileHidden, toggleOutline, useStore, type ComposerTarget,
 } from './store.ts';
 import { kbd } from './keys.ts';
 import { Lazy } from './Lazy.tsx';
 import { publishFind } from './Find.tsx';
 import { NewComment, ThreadView } from './Thread.tsx';
-import { Chevron, StatusLetter } from './bits.tsx';
+import { Chevron, CopyButton, StatusLetter, contextTitle } from './bits.tsx';
 import { requestHighlight, useHighlight, type RowToks } from './hl.ts';
 import { languageOf, type Tok } from '../lib/languages.ts';
 import { outline } from '../lib/outline.ts';
@@ -96,6 +96,7 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
   }, [threads, model, localReview]);
   const fileThreads = located.filter((t): t is Thread => !!t);
   const lineThreads = threads.filter((_, i) => !located[i]);
+  const openThreads = [...fileThreads, ...lineThreads].filter(t => !t.isResolved && t.comments.length);
   useEffect(() => { if (localReview) setLocalOutdated(flags); }, [flags, localReview]);
 
   let body: ReactNode = null;
@@ -156,6 +157,9 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
           ? <span className="chip" title="threads">💬 {threads.length}</span>
           : <button className={`chip${peekFile ? ' on' : ''}`} title={peekFile ? "Hide this file's comments" : "Show this file's comments"} onClick={() => setPeekFile(!peekFile)}>💬 {threads.length}</button>)}
         {pendingIn(threads) > 0 && <span className="chip pending" title="Pending comments: only you can see them until you finish your review">{pendingIn(threads)} pending</span>}
+        {openThreads.length > 0 && (
+          <CopyButton label="Copy comments" title={contextTitle(`this file's ${openThreads.length} open thread${openThreads.length === 1 ? '' : 's'}`)} text={() => exportThreads(openThreads)} />
+        )}
         {blob === 'loading' && !collapsed && <span className="faint" title="loading full file for context">…</span>}
         {expandBtn && !collapsed && (
           <button

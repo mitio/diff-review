@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { IssueComment, ReviewSummary } from '../types.ts';
-import { editIssueComment, postComment, removeIssueComment, useStore } from './store.ts';
+import { editIssueComment, exportConversation, postComment, removeIssueComment, useStore } from './store.ts';
 import { Body, Editor } from './Thread.tsx';
-import { CopyButton, UserLink, relTime } from './bits.tsx';
+import { COPY_CONTEXT, CopyButton, UserLink, contextTitle, relTime } from './bits.tsx';
 import { AddReaction, ReactionChips } from './Reactions.tsx';
 
 type Item = { kind: 'comment'; at: string; c: IssueComment } | { kind: 'review'; at: string; r: ReviewSummary };
@@ -31,7 +31,7 @@ export function Conversation() {
           <span className="faint" title={conv.createdAt}>opened {relTime(conv.createdAt)}</span>
           <span className="spacer" />
           <AddReaction subjectId={pr.id} reactions={conv.reactions} canReact={conv.canReact} />
-          {conv.body.trim() && <CopyButton text={conv.body} />}
+          {conv.body.trim() && <CopyButton label={COPY_CONTEXT} title={contextTitle('the description')} text={() => exportConversation('Description', pr.author, conv.body)} />}
         </div>
         <div className="comment">
           {conv.body.trim() ? <Body c={conv} /> : <div className="faint">No description.</div>}
@@ -68,7 +68,7 @@ function ReviewView({ r }: { r: ReviewSummary }) {
         <a className="faint" href={r.url} target="_blank" rel="noreferrer" title={r.submittedAt}>{relTime(r.submittedAt)}</a>
         <span className="spacer" />
         {r.body.trim() && <AddReaction subjectId={r.id} reactions={r.reactions} canReact={r.canReact} />}
-        {r.body.trim() && <CopyButton text={r.body} />}
+        {r.body.trim() && <CopyButton label={COPY_CONTEXT} title={contextTitle('this review')} text={() => exportConversation(`Review (${REVIEW_LABEL[r.state] ?? r.state.toLowerCase()})`, r.author, r.body)} />}
       </div>
       {r.body.trim() && <div className="comment"><Body c={r} /><ReactionChips subjectId={r.id} reactions={r.reactions} /></div>}
     </div>
@@ -89,7 +89,7 @@ function IssueCommentView({ c }: { c: IssueComment }) {
         )}
         <span className="spacer" />
         {!tmp && <AddReaction subjectId={c.id} reactions={c.reactions} canReact={c.canReact} />}
-        {!editing && <CopyButton text={c.body} />}
+        {!editing && !tmp && <CopyButton label={COPY_CONTEXT} title={contextTitle('this comment')} text={() => exportConversation('Comment', c.author, c.body)} />}
         {c.viewerCanUpdate && !editing && <button className="small" onClick={() => setEditing(true)}>Edit</button>}
         {c.viewerCanDelete && !editing && (
           <button className="small danger" onClick={() => { if (confirm('Delete this comment?')) void removeIssueComment(c.id); }}>

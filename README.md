@@ -74,7 +74,10 @@ The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/
   wherever focus is; `j/k` files, `t` go to any file, `/` filter, `m/M` views, `v` viewed +
   next, `x` collapse, `e` expand all lines, `z` outline, `c` file comment, `f` finish review, `s` split/unified,
   `[ ]` context, `- =` font, `y` highlighting, `i` comments, `h` home, `b` file list, `r` refresh, `?` help.
-- **Comments** render GitHub's Markdown with syntax-highlighted code blocks, and `:` autocompletes emoji (fuzzy: `:thup` → 👍) and `@` people and teams (`@org/`) who can be mentioned in the repo; **Copy** on each one copies its Markdown.
+- **Comments** render GitHub's Markdown with syntax-highlighted code blocks, and `:` autocompletes emoji (fuzzy: `:thup` → 👍) and `@` people and teams (`@org/`) who can be mentioned in the repo.
+- **Copy in context** on a comment copies it as Markdown with the PR, file, lines, code and the rest of its thread, ready
+  to paste to an agent. **Copy thread** copies a whole thread, and **Copy comments** in a file's header copies its open
+  threads. These work in local reviews too.
 
 ## Development
 

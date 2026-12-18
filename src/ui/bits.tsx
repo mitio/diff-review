@@ -73,8 +73,8 @@ export function CommentIcon() {
   );
 }
 
-/** Copies a comment's Markdown source. */
-export function CopyButton({ text }: { text: string }) {
+/** Copies Markdown built on click. */
+export function CopyButton({ text, label, title }: { text: () => string; label: string; title: string }) {
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!done) return;
@@ -83,11 +83,14 @@ export function CopyButton({ text }: { text: string }) {
   }, [done]);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(text());
       setDone(true);
     } catch (e) {
       toast(`Copy failed: ${e instanceof Error ? e.message : String(e)}`, true);
     }
   };
-  return <button className="small" title="Copy the Markdown" onClick={() => void copy()}>{done ? 'Copied' : 'Copy'}</button>;
+  return <button className="small" title={title} onClick={e => { e.stopPropagation(); void copy(); }}>{done ? 'Copied' : label}</button>;
 }
+
+export const COPY_CONTEXT = 'Copy in context';
+export const contextTitle = (what: string) => `Copy ${what} as Markdown with its context: e.g. to paste to an agent`;

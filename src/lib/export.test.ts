@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Comment, LocalThread, ReviewDoc, Thread } from '../types.ts';
-import { exportMarkdown, exportPending, sourceLine } from './export.ts';
+import { exportContext, exportConversationItem, exportMarkdown, exportPending, sourceLine } from './export.ts';
 
 const thread = (overrides: Partial<LocalThread> = {}): LocalThread => ({
   id: 't', path: 'x.ts', subjectType: 'LINE', side: 'RIGHT', line: 5, startSide: null, startLine: null,
@@ -74,4 +74,24 @@ describe('pending export', () => {
     });
     expect(md).toContain('### a.rb:9 (outdated: code changed since)');
   });
+
+  it('copies threads in context, marking the comment in question', () => {
+    const threads = [
+      prThread({ id: '1', startLine: 4, comments: [comment('Why?\nReally', 'SUBMITTED', 'ann'), comment('Because', 'SUBMITTED'), comment('Rename it')] }),
+      prThread({ id: '2', path: 'b.rb', subjectType: 'FILE', line: null, isResolved: true, comments: [comment('Split', 'SUBMITTED', 'bob')] }),
+    ];
+    const quoteOf = (t: Thread) => (t.id === '1' ? [{ kind: 'add' as const, text: 'y = 2' }] : []);
+    expect(exportContext({ title: 'T', source: 's', threads: threads.slice(0, 1), quoteOf, focus: 'Because' })).toBe([
+      '# Review: T', 'Source: s', '## a.rb',
+      '### a.rb:4-5\n```ruby\n+y = 2\n```\n\n> **@ann:** Why?\n> Really\n\n**@me, the comment in question:**\n\nBecause\n\n> **@me (pending):** Rename it',
+    ].join('\n\n') + '\n');
+    const all = exportContext({ title: 'T', source: 's', order: ['b.rb'], threads, quoteOf });
+    expect([...all.matchAll(/^#{2,3} (.*)$/gm)].map(m => m[1])).toEqual(['b.rb', 'b.rb (file) (resolved)', 'a.rb', 'a.rb:4-5']);
+    expect(all).not.toContain('in question');
+  });
+});
+
+it('copies a conversation comment with its PR', () => {
+  expect(exportConversationItem({ title: 'T', source: 's', label: 'Comment', author: null, body: ' Hi \n' }))
+    .toBe('# Review: T\n\nSource: s\n\n## Comment by @ghost\n\nHi\n');
 });

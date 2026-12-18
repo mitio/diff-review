@@ -1,4 +1,4 @@
-import type { LocalThread, QuoteLine, ReviewDoc, ReviewRef, Thread } from '../types.ts';
+import type { Comment, LocalThread, QuoteLine, ReviewDoc, ReviewRef, Thread, User } from '../types.ts';
 import { githubUrl } from './refs.ts';
 import { languageOf } from './languages.ts';
 
@@ -42,29 +42,55 @@ const sortPaths = (paths: string[], order: string[] = []) => {
   return paths.sort((a, b) => (at.get(a) ?? Infinity) - (at.get(b) ?? Infinity) || (a < b ? -1 : a > b ? 1 : 0));
 };
 
-/** The viewer's unsubmitted PR review as Markdown: each pending comment with its code and the thread's earlier comments. */
-export function exportPending(opts: {
-  title: string; source: string; order?: string[]; summary?: string;
-  threads: Thread[]; quoteOf: (t: Thread) => QuoteLine[];
-}): string {
-  const threads = opts.threads.filter(t => t.comments.some(c => c.state === 'PENDING'));
-  const blocks = [`# Pending review: ${opts.title}`, `Source: ${opts.source}`];
-  if (opts.summary?.trim()) blocks.push(`## Review summary\n\n${opts.summary.trim()}`);
-  for (const path of sortPaths([...new Set(threads.map(t => t.path))], opts.order)) {
+type Quoter = (t: Thread) => QuoteLine[];
+
+/** Per path: a `## path` block, then each thread's heading, code and comments. */
+function threadBlocks(threads: Thread[], quoteOf: Quoter, comment: (c: Comment) => string, order?: string[]): string[] {
+  const blocks: string[] = [];
+  for (const path of sortPaths([...new Set(threads.map(t => t.path))], order)) {
     blocks.push(`## ${path}`);
     const entries = threads.filter(t => t.path === path).sort((a, b) =>
       Number(a.subjectType !== 'FILE') - Number(b.subjectType !== 'FILE') || (a.line ?? 0) - (b.line ?? 0) || (a.startLine ?? 0) - (b.startLine ?? 0));
     for (const t of entries) {
-      const parts = [(heading({ ...t, line: t.line ?? t.originalLine, outdated: t.isOutdated, resolved: t.isResolved }) + '\n' + codeBlock(path, opts.quoteOf(t))).trimEnd()];
-      for (const c of t.comments) {
-        if (c.state === 'PENDING') parts.push(`**New comment:**\n\n${c.body}`);
-        else parts.push(`> **@${c.author?.login ?? 'ghost'}:** ` + c.body.split('\n').join('\n> '));
-      }
+      const parts = [(heading({ ...t, line: t.line ?? t.originalLine, outdated: t.isOutdated, resolved: t.isResolved }) + '\n' + codeBlock(path, quoteOf(t))).trimEnd()];
+      for (const c of t.comments) parts.push(comment(c));
       blocks.push(parts.join('\n\n'));
     }
   }
+  return blocks;
+}
+
+const quoted = (c: Comment, note = '') => `> **@${c.author?.login ?? 'ghost'}${note}:** ` + c.body.split('\n').join('\n> ');
+
+/** The viewer's unsubmitted PR review as Markdown: each pending comment with its code and the thread's earlier comments. */
+export function exportPending(opts: {
+  title: string; source: string; order?: string[]; summary?: string;
+  threads: Thread[]; quoteOf: Quoter;
+}): string {
+  const threads = opts.threads.filter(t => t.comments.some(c => c.state === 'PENDING'));
+  const blocks = [`# Pending review: ${opts.title}`, `Source: ${opts.source}`];
+  if (opts.summary?.trim()) blocks.push(`## Review summary\n\n${opts.summary.trim()}`);
+  blocks.push(...threadBlocks(threads, opts.quoteOf, c => (c.state === 'PENDING' ? `**New comment:**\n\n${c.body}` : quoted(c)), opts.order));
   if (!threads.length && !opts.summary?.trim()) blocks.push('No pending comments.');
   return blocks.join('\n\n') + '\n';
+}
+
+/** Threads with their code and every comment, to paste to an agent. `focus`: the id of the comment in question. */
+export function exportContext(opts: {
+  title: string; source: string; order?: string[]; threads: Thread[]; quoteOf: Quoter; focus?: string;
+}): string {
+  const blocks = [`# Review: ${opts.title}`, `Source: ${opts.source}`];
+  blocks.push(...threadBlocks(opts.threads, opts.quoteOf, c => {
+    const pending = c.state === 'PENDING' ? ' (pending)' : '';
+    if (c.id !== opts.focus) return quoted(c, pending);
+    return `**@${c.author?.login ?? 'ghost'}${pending}, the comment in question:**\n\n${c.body}`;
+  }, opts.order));
+  return blocks.join('\n\n') + '\n';
+}
+
+/** A PR-level comment (or the description) with the PR it's on. */
+export function exportConversationItem(opts: { title: string; source: string; label: string; author: User | null; body: string }): string {
+  return [`# Review: ${opts.title}`, `Source: ${opts.source}`, `## ${opts.label} by @${opts.author?.login ?? 'ghost'}`, opts.body.trim()].join('\n\n') + '\n';
 }
 
 export function exportMarkdown(doc: ReviewDoc, opts: { source: string; order?: string[]; includeResolved?: boolean }): string {

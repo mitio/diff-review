@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type {
   BlobResult, BlobSpec, Category, Checks, Comment, Conversation, FileModel, HideRule, IssueComment, NewThread, PrData, PrFile, Reaction, ReactionContent, ReviewEvent,
-  ReviewRef, Row, Thread, ViewedState,
+  QuoteLine, ReviewRef, Row, Thread, User, ViewedState,
 } from '../types.ts';
 import {
   addIssueComment, addThread, currentOids, deleteComment, deleteIssueComment, discardReview, ensurePendingReview, fetchBlobs,
@@ -16,7 +16,7 @@ import { getPr, putPr } from '../lib/cache.ts';
 import { ghRepo, isPr, prRef, refKey } from '../lib/refs.ts';
 import { contentOid, fetchLocalBlobs, listFiles, loadSource } from '../lib/sources.ts';
 import { LocalReview, toThreads, viewedStates } from '../lib/localstate.ts';
-import { exportMarkdown, exportPending, sourceLine } from '../lib/export.ts';
+import { exportContext, exportConversationItem, exportMarkdown, exportPending, sourceLine } from '../lib/export.ts';
 import { bump } from '../lib/reactions.ts';
 
 export type ViewMode = 'unified' | 'split';
@@ -542,14 +542,13 @@ export function exportLocal(includeResolved: boolean): string | null {
   return exportMarkdown(local.doc(), { source: sourceLine(s.pr.ref), order: s.pr.files.map(f => f.path), includeResolved });
 }
 
-/** The PR's pending comments as Markdown, to check them (e.g. with an AI) before submitting. */
-export function exportPendingPr(summary: string): string | null {
-  const s = get();
-  if (!s.pr) return null;
+/** Quotes each thread's lines: a local thread's saved quote, else the rows it's on in the loaded diff. */
+function quoter(s: State): (t: Thread) => QuoteLine[] {
+  const pr = s.pr!;
   const models = new Map<string, FileModel | null>();
   const modelOf = (path: string) => {
     if (!models.has(path)) {
-      const f = s.pr!.files.find(x => x.path === path || x.previousPath === path);
+      const f = pr.files.find(x => x.path === path || x.previousPath === path);
       const big = f && s.bigDiffs[f.path];
       const blob = f && s.blobs[f.path];
       const text = blob && blob !== 'loading' && !blob.binary && !blob.truncated && !blob.missing ? blob.text : null;
@@ -557,14 +556,33 @@ export function exportPendingPr(summary: string): string | null {
     }
     return models.get(path)!;
   };
-  const quoteOf = (t: Thread) => {
+  return t => {
+    if (t.quote) return t.quote;
     const model = t.subjectType === 'FILE' || t.isOutdated || t.line === null ? null : modelOf(t.path);
     if (!model) return [];
     const end = anchorIndex(model, { side: t.side, line: t.line! });
     const start = t.startLine === null ? end : anchorIndex(model, { side: t.startSide ?? t.side, line: t.startLine });
     return start < 0 || end < start ? [] : quoteRows(model, start, end);
   };
-  return exportPending({ title: s.pr.title, source: sourceLine(s.pr.ref), order: s.pr.files.map(f => f.path), summary, threads: s.threads, quoteOf });
+}
+
+/** The PR's pending comments as Markdown, to check them (e.g. with an AI) before submitting. */
+export function exportPendingPr(summary: string): string | null {
+  const s = get();
+  if (!s.pr) return null;
+  return exportPending({ title: s.pr.title, source: sourceLine(s.pr.ref), order: s.pr.files.map(f => f.path), summary, threads: s.threads, quoteOf: quoter(s) });
+}
+
+/** Threads with their code and comments as Markdown, for an agent. `focus`: the comment in question. */
+export function exportThreads(threads: Thread[], focus?: string): string {
+  const s = get();
+  return exportContext({ title: s.pr!.title, source: sourceLine(s.pr!.ref), order: s.pr!.files.map(f => f.path), threads, quoteOf: quoter(s), focus });
+}
+
+/** A PR-level comment (or the description) as Markdown, with the PR it's on. */
+export function exportConversation(label: string, author: User | null, body: string): string {
+  const s = get();
+  return exportConversationItem({ title: s.pr!.title, source: sourceLine(s.pr!.ref), label, author, body });
 }
 
 /** Remembers which local threads no longer match the code, so the CLI export can say so. */
