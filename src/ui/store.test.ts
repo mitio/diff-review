@@ -30,7 +30,7 @@ vi.mock('../lib/localstate.ts', () => ({
 }));
 
 import { listRecent } from '../lib/recent.ts';
-import { closeOpened, createThread, expand, expandedAll, exportPendingPr, load, markViewed, openComposer, openPaths, postComment, refresh, removeComment, setExpandedAll, toggleReaction, useStore } from './store.ts';
+import { closeOpened, createThread, expand, expandedAll, exportPendingPr, load, markViewed, openComposer, openPaths, postComment, refresh, removeComment, setExpandedAll, setFolds, toggleReaction, toggleWhitespace, useStore } from './store.ts';
 
 const mem = new Map<string, string>();
 globalThis.localStorage = {
@@ -451,6 +451,22 @@ test('expanding all lines toggles per file', () => {
   setExpandedAll(['a'], false);
   expect(useStore.getState().expansions.a).toBeUndefined();
   expect(expandedAll(useStore.getState(), 'b')).toBe(true);
+});
+
+test('ignoring whitespace is remembered, and drops state kept by row index', () => {
+  setExpandedAll(['b'], true);
+  setExpandedAll(['a'], false);
+  expand('a', 3, 5);
+  setFolds('a', { 4: true });
+  toggleWhitespace();
+  const s = useStore.getState();
+  expect(s.settings.ignoreWhitespace).toBe(true);
+  expect(JSON.parse(mem.get('ghr:settings')!).ignoreWhitespace).toBe(true);
+  expect(s.expansions.a).toBeUndefined();
+  expect(expandedAll(s, 'b')).toBe(true);
+  expect(s.folds.a).toBeUndefined();
+  toggleWhitespace();
+  expect(useStore.getState().settings.ignoreWhitespace).toBe(false);
 });
 
 test('a reaction shows at once, settles on GitHub\'s counts, and reverts on failure', async () => {

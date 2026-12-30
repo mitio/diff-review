@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { isPr } from '../lib/refs.ts';
 import {
-  ALL, expandedAll, isLocalReview, isViewed, openComposer, refresh, setCollapsed, setCollapsedMany, setExpandedAll, setOutline, streamFiles, toast, updateSettings,
+  ALL, expandedAll, isLocalReview, isViewed, openComposer, refresh, setCollapsed, setCollapsedMany, setExpandedAll, setOutline, streamFiles, toast, toggleWhitespace, updateSettings,
   useStore, type State, type Tab,
 } from './store.ts';
 import { mainEl, stepFile, toggleViewedCurrent } from './nav.ts';
@@ -122,6 +122,7 @@ export const SHORTCUTS = [
       context: { keys: ['[', ']'], label: 'less / more context', run: (s, alt) => stepContext(s, alt ? 1 : -1) },
       font: { keys: ['-', '='], label: 'smaller / larger font', run: (s, alt) => updateSettings({ fontSize: Math.min(18, Math.max(9, s.settings.fontSize + (alt ? 1 : -1))) }) },
       highlight: { keys: ['y'], label: 'syntax highlighting on / off', run: s => updateSettings({ highlight: !s.settings.highlight }) },
+      whitespace: { keys: ['w'], label: 'ignore whitespace changes on / off', run: () => toggleWhitespace() },
       comments: { keys: ['i'], label: 'comments in the diff on / off', run: s => updateSettings({ comments: !s.settings.comments }) },
       sidebar: { keys: ['b'], label: 'file list on / off', run: () => toggleSidebar() },
     },

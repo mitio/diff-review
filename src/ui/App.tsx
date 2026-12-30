@@ -6,7 +6,7 @@ import { appPath, githubUrl, isPr, parseReviewInput, prRef, refKey } from '../li
 import { contentOid, createPaste } from '../lib/sources.ts';
 import {
   ALL, composing, discard, dismissToast, exportLocal, exportPendingPr, flushRecent, toast, draftKey, headChecks, isLocalReview, loadChecks,
-  openCount, fileHidden, isViewed, load, pendingCount, refresh, streamFiles, submit, updateSettings, useStore, type Tab,
+  openCount, fileHidden, isViewed, load, pendingCount, refresh, streamFiles, submit, toggleWhitespace, updateSettings, useStore, type Tab,
 } from './store.ts';
 import { Conversation } from './Conversation.tsx';
 import { navigate, onLinkClick, sameRef, useRoute } from './router.ts';
@@ -14,7 +14,7 @@ import { Sidebar } from './Sidebar.tsx';
 import { Overview } from './Overview.tsx';
 import { FileBlock } from './FileDiff.tsx';
 import { ThreadView } from './Thread.tsx';
-import { CommentIcon, HomeIcon, UserLink, relTime } from './bits.tsx';
+import { CommentIcon, WhitespaceIcon, HomeIcon, UserLink, relTime } from './bits.tsx';
 import { setScrollRoot } from './Lazy.tsx';
 import { onMainScroll, openFile, scrollToFile } from './nav.ts';
 import { Finder, openFinder } from './Finder.tsx';
@@ -208,6 +208,7 @@ function ViewControls({ conversation }: { conversation: boolean }) {
         <button className={settings.viewMode === 'split' ? 'on' : ''} onClick={() => updateSettings({ viewMode: 'split' })}>Split</button>
       </span>
       <button className={`icon${settings.comments ? ' on' : ''}`} onClick={() => updateSettings({ comments: !settings.comments })} title={`Comments in the diff on / off (${kbd('comments')})`}><CommentIcon /></button>
+      <button className={`icon${settings.ignoreWhitespace ? ' on' : ''}`} onClick={toggleWhitespace} title={`Ignore whitespace changes on / off (${kbd('whitespace')})`} aria-pressed={settings.ignoreWhitespace}><WhitespaceIcon /></button>
       <select value={settings.context} onChange={e => updateSettings({ context: Number(e.target.value) })} title={`Context lines (${kbd('context')})`}>
         {CONTEXTS.map(c => <option key={c} value={c}>{c >= ALL ? 'all lines' : `${c} lines`}</option>)}
       </select>

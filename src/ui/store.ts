@@ -33,10 +33,11 @@ export interface Settings {
   highlight: boolean;
   /** comment threads shown in the diff; off, each commented line shows a chip instead */
   comments: boolean;
+  ignoreWhitespace: boolean;
 }
 export const ALL = 1e9;
 const DEFAULT_SETTINGS: Settings = {
-  viewMode: 'unified', context: 10, fontSize: 12, grouping: 'tree', folderDepth: 2, showHidden: false, sidebar: true, sidebarWidth: 300, highlight: true, comments: true,
+  viewMode: 'unified', context: 10, fontSize: 12, grouping: 'tree', folderDepth: 2, showHidden: false, sidebar: true, sidebarWidth: 300, highlight: true, comments: true, ignoreWhitespace: false,
 };
 
 export type ComposerTarget =
@@ -1041,6 +1042,16 @@ export function resetFolds(path: string) {
 
 export function expand(path: string, from: number, to: number) {
   set(s => ({ expansions: put(s.expansions, path, [...(s.expansions[path] ?? []), [from, to] as [number, number]]) }));
+}
+
+/** Drops folds and partial expansions: they are row indexes, and the rows change. */
+export function toggleWhitespace() {
+  set(s => {
+    const expansions = dict<Array<[number, number]>>();
+    for (const p of Object.keys(s.expansions)) if (expandedAll(s, p)) expansions[p] = [WHOLE];
+    return { expansions, folds: dict() };
+  });
+  updateSettings({ ignoreWhitespace: !get().settings.ignoreWhitespace });
 }
 
 const WHOLE: [number, number] = [0, Number.MAX_SAFE_INTEGER];

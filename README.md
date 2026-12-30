@@ -67,13 +67,15 @@ The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/
 - **CI**: the checks of the head commit, failing first; the chip polls while checks are running.
 - **Find** (`⌘F`) searches the diff's lines, including those not rendered yet on large diffs, and jumps to them.
   `⌘G`/`⇧⌘G` or Enter/⇧Enter step through matches; `⌘F` again in the bar opens the browser's own find.
+- **Ignore whitespace** (`w`, or the button in the top bar) hides changes that are only whitespace, like `git diff -w`. Comments
+  still go to the real lines. The +/− counts keep including whitespace.
 - **Syntax highlighting** (`y` toggles; includes HCL / Terraform) runs in a web worker and never blocks scrolling.
 - **The URL holds the view** (tab, focused group, filter, current file), so back/forward and links work.
   Unified/split, context and font size are preferences and stay as you set them.
 - **Keys** (Shift applies a file key to all files): `↓ ↑`, `Space`/`⇧Space`, `J/K` half page and `g/G` scroll the view
   wherever focus is; `j/k` files, `t` go to any file, `/` filter, `m/M` views, `v` viewed +
   next, `x` collapse, `e` expand all lines, `z` outline, `c` file comment, `f` finish review, `s` split/unified,
-  `[ ]` context, `- =` font, `y` highlighting, `i` comments, `h` home, `b` file list, `r` refresh, `?` help.
+  `[ ]` context, `- =` font, `y` highlighting, `w` whitespace, `i` comments, `h` home, `b` file list, `r` refresh, `?` help.
 - **Comments** render GitHub's Markdown with syntax-highlighted code blocks, and `:` autocompletes emoji (fuzzy: `:thup` → 👍) and `@` people and teams (`@org/`) who can be mentioned in the repo.
 - **Copy in context** on a comment copies it as Markdown with the PR, file, lines, code and the rest of its thread, ready
   to paste to an agent. **Copy thread** copies a whole thread, and **Copy comments** in a file's header copies its open

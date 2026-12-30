@@ -2,10 +2,11 @@ import { memo, useEffect, useMemo, useState, type MouseEvent, type ReactNode } f
 import type { FileModel, Item, PrFile, Row, Seg, Side, SplitItem, Thread } from '../types.ts';
 import { buildModel, lineAnchor, parsePatch, splitPairs, validRange, view, wordDiff, type RangeCheck } from '../lib/diff.ts';
 import { anchorStatus, locateThread, quoteNewLines, quoteRows } from '../lib/anchor.ts';
+import { dimSpaces, ignoreWhitespace, patchRange, shownIndex } from '../lib/whitespace.ts';
 import { ghRepo } from '../lib/refs.ts';
 import {
   ALL, closeComposer, closeOpened, expand, fileHidden, isLocalReview, isUnchanged, isViewed, loadBigDiff, markViewed, openComposer, pendingIn, resetFolds,
-  exportThreads, setCollapsed, setExpandedAll, setFolds, setLocalOutdated, toast, toggleFileHidden, toggleOutline, useStore, type ComposerTarget,
+  exportThreads, setCollapsed, setExpandedAll, setFolds, setLocalOutdated, toast, toggleFileHidden, toggleOutline, toggleWhitespace, useStore, type ComposerTarget,
 } from './store.ts';
 import { kbd } from './keys.ts';
 import { Lazy } from './Lazy.tsx';
@@ -62,7 +63,10 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
   const stored = useStore(s => s.expansions[path]);
   const context = useStore(s => s.settings.context);
 
-  const model: FileModel | null = useMemo(() => {
+  const ignoreWs = useStore(s => s.settings.ignoreWhitespace);
+
+  /** the real patch: what comments, quotes and "outdated" go by, whatever `model` shows */
+  const patch: FileModel | null = useMemo(() => {
     if (bigDiff && typeof bigDiff === 'object' && 'rows' in bigDiff) return { rows: bigDiff.rows, complete: true };
     if (!file.patch && !isUnchanged(file)) return null;
     const text = blob && blob !== 'loading' && !blob.binary && !blob.truncated && !blob.missing ? blob.text : null;
@@ -70,6 +74,8 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
     return buildModel(file, parsed(file), text);
     // keyed on content, not the file object: a fresh snapshot of the same revision must keep the model (and its highlighting)
   }, [file.path, file.patch, file.status, blob, bigDiff]);
+  const model = useMemo(() => (patch && ignoreWs ? ignoreWhitespace(patch) : patch), [patch, ignoreWs]);
+  const onlyWhitespace = useMemo(() => model !== patch && !!model && model.rows.every(r => r.kind === 'ctx'), [model, patch]);
 
   const changed = file.additions + file.deletions;
   const unchanged = isUnchanged(file);
@@ -85,15 +91,15 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
     if (!localReview) return { located: threads.map(t => (t.subjectType === 'FILE' || t.isOutdated || t.line == null ? t : null)), flags };
     const located = threads.map(t => {
       if (t.subjectType === 'FILE' || t.line == null) return t;
-      if (!model || !t.quote?.length) return t;
-      const st = anchorStatus(model, { ...t, isOutdated: false });
+      if (!patch || !t.quote?.length) return t;
+      const st = anchorStatus(patch, { ...t, isOutdated: false });
       if (st !== 'unknown') flags[t.id] = st === 'outdated';
       if (st === 'outdated') return t.isOutdated ? t : { ...t, isOutdated: true };
-      if (st === 'unknown' || rowOf(model, t) < 0) return t.isOutdated ? { ...t, isOutdated: false } : t;
+      if (st === 'unknown' || rowOf(patch, t) < 0) return t.isOutdated ? { ...t, isOutdated: false } : t;
       return null;
     });
     return { located, flags };
-  }, [threads, model, localReview]);
+  }, [threads, patch, localReview]);
   const fileThreads = located.filter((t): t is Thread => !!t);
   const lineThreads = threads.filter((_, i) => !located[i]);
   const openThreads = [...fileThreads, ...lineThreads].filter(t => !t.isResolved && t.comments.length);
@@ -101,8 +107,8 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
 
   let body: ReactNode = null;
   if (!collapsed) {
-    if (model && (changed <= BIG || forceBig)) {
-      body = <DiffBody file={file} model={model} threads={lineThreads} composer={composer} hlReady={blob !== 'loading'} outlined={outlined} allThreads={threadsShown} />;
+    if (model && patch && (changed <= BIG || forceBig)) {
+      body = <DiffBody key={String(ignoreWs)} file={file} model={model} patch={patch} ignoreWs={ignoreWs} threads={lineThreads} composer={composer} hlReady={blob !== 'loading'} outlined={outlined} allThreads={threadsShown} />;
     } else if (model) {
       body = (
         <div className="fnote">
@@ -204,6 +210,9 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
           )}
         </div>
       )}
+      {!collapsed && onlyWhitespace && (
+        <div className="fnote">Only whitespace changes. <button className="small" title={`Show whitespace changes in every file (${kbd('whitespace')})`} onClick={toggleWhitespace}>Show</button></div>
+      )}
       {body}
     </section>
   );
@@ -211,6 +220,8 @@ export const FileBlock = memo(function FileBlock({ file }: { file: PrFile }) {
 
 interface BodyProps {
   file: PrFile; model: FileModel; threads: Thread[]; composer: ComposerTarget | undefined; hlReady: boolean; outlined: boolean;
+  /** the model with whitespace changes; `model` itself when they aren't ignored */
+  patch: FileModel; ignoreWs: boolean;
   /** threads show inline; else only those of peeked lines */
   allThreads: boolean;
 }
@@ -234,7 +245,7 @@ function useFolds(model: FileModel, path: string, toks: RowToks | undefined, out
   return { folds, isFolded };
 }
 
-function DiffBody({ file, model, threads, composer, hlReady, outlined, allThreads }: BodyProps) {
+function DiffBody({ file, model, patch, ignoreWs, threads, composer, hlReady, outlined, allThreads }: BodyProps) {
   const path = file.path;
   const [peek, setPeek] = useState<ReadonlySet<number>>(() => new Set());
   const togglePeek = (idx: number) => setPeek(p => {
@@ -257,7 +268,7 @@ function DiffBody({ file, model, threads, composer, hlReady, outlined, allThread
     const m = new Map<number, Thread[]>();
     const orphans: Thread[] = [];
     for (const t of threads) {
-      const i = rowOf(model, t);
+      const i = shownIndex(patch, model, rowOf(patch, t));
       if (i < 0) orphans.push(t);
       else {
         const a = m.get(i);
@@ -266,7 +277,7 @@ function DiffBody({ file, model, threads, composer, hlReady, outlined, allThread
       }
     }
     return { m, orphans };
-  }, [model, threads]);
+  }, [model, patch, threads]);
 
   const drag = useStore(s => (s.dragSel?.path === path ? s.dragSel : null));
   const lineComposer = useMemo(() => {
@@ -336,7 +347,7 @@ function DiffBody({ file, model, threads, composer, hlReady, outlined, allThread
 
   const foldAt = useMemo(() => new Map(folds.map(f => [f.start, f])), [folds]);
   const ctx: RowCtx = {
-    file, model, byRow: byRow.m, composer: sel, dragging: !!drag, partner, split: viewMode === 'split', toks, hlOn, anyLine,
+    file, model, patch, ignoreWs, byRow: byRow.m, composer: sel, dragging: !!drag, partner, split: viewMode === 'split', toks, hlOn, anyLine,
     readOnly: unchanged && !anyLine, foldAt, folded, threadsOn: allThreads, peek, togglePeek,
   };
 
@@ -391,6 +402,8 @@ function inStringOrComment(row: Row, toks: RowToks, i: number) {
 interface RowCtx {
   file: PrFile;
   model: FileModel;
+  patch: FileModel;
+  ignoreWs: boolean;
   byRow: Map<number, Thread[]>;
   composer: Extract<RangeCheck, { ok: true }> | null;
   /** the composer stays closed mid-drag so it can't shift rows under the cursor */
@@ -459,7 +472,7 @@ function pushExtras(out: ReactNode[], ids: number[], ctx: RowCtx) {
         <td colSpan={4}>
           <div className="box">
             {ts?.map(t => <ThreadView key={t.id} thread={t} rows={ctx.model.rows} />)}
-            {isComposer && <LineComposer path={ctx.file.path} r={ctx.composer!} model={ctx.model} />}
+            {isComposer && <LineComposer path={ctx.file.path} r={patchRange(ctx.patch, ctx.model, ctx.composer!)} model={ctx.patch} />}
           </div>
         </td>
       </tr>,
@@ -605,6 +618,7 @@ function Code({ row, idx, ctx, pane }: { row: Row; idx: number; ctx: RowCtx; pan
     const other = ctx.model.rows[p];
     const w = row.kind === 'del' ? wordDiff(row.text, other.text) : wordDiff(other.text, row.text);
     if (w) segs = row.kind === 'del' ? w.a : w.b;
+    if (segs && ctx.ignoreWs) segs = dimSpaces(segs);
     if (segs && segs.reduce((n, x) => n + x.text.length, 0) !== row.text.length) segs = null;
   }
   const side = pane === 'left' || (!pane && row.kind === 'del') ? ctx.toks?.a : ctx.toks?.b;
