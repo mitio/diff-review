@@ -3,7 +3,7 @@
 A fast local UI for reviewing diffs: GitHub pull requests, commits and compares, local git changes and pasted diffs.
 It uses your `gh` login, and the token never leaves the local server.
 
-![Reviewing pmndrs/zustand#3583: expanding lines, split view, Overview and Conversation, review threads, going to a file, an emoji in a comment, the keyboard help](docs/demo.gif)
+![Reviewing pmndrs/zustand#3583: expanding lines, split view, Overview, Conversation newest and oldest first, review threads, Copy in context, find in the diff, going to a file, an emoji in a comment, the keyboard help](docs/demo.gif)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mitio/diff-review/main/install.sh | sh
