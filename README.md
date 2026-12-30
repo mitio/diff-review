@@ -54,8 +54,8 @@ The CLI starts the server if it isn't running (log: `~/.local/state/diff-review/
   comments inside its own diff hunks; clicking a line outside them starts a file comment that quotes the line.
 - **Copy as Markdown** in Finish review copies your pending comments with the code they're on, earlier replies in each
   thread and the summary you typed, e.g. to check them with an AI before you submit.
-- **Conversation** (`m` cycles Diff → Overview → Conversation): the PR description, top-level comments and review summaries. Comments posted there go out
-  immediately, separately from your draft review.
+- **Conversation** (`m` cycles Diff → Overview → Conversation): the PR description, then top-level comments and review summaries,
+  newest first or oldest first. Comments posted there go out immediately, separately from your draft review.
 - **Suggested changes** render as diffs. In a comment on new lines, **Suggest change** (⌘G) inserts the lines as a
   ` ```suggestion ` block to edit; it works in local reviews too.
 - **Comments on / off** (`i`, or the comment button in the top bar) hides the threads in the diff; each commented

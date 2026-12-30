@@ -26,6 +26,8 @@ const saveDraft = (key: string, v: string) => {
   } catch { /* ignore */ }
 };
 
+export const hasDraft = (draftId: string) => !!loadDraft(draftKey(draftId));
+
 /** `suggest`: the commented lines, offered as a ```suggestion block to edit. */
 export function Editor({ draftId, initial, placeholder, submitLabel, onSubmit, onCancel, autoFocus = true, suggest }: {
   draftId: string;

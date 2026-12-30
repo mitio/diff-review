@@ -34,10 +34,12 @@ export interface Settings {
   /** comment threads shown in the diff; off, each commented line shows a chip instead */
   comments: boolean;
   ignoreWhitespace: boolean;
+  /** order of the conversation */
+  newestFirst: boolean;
 }
 export const ALL = 1e9;
 const DEFAULT_SETTINGS: Settings = {
-  viewMode: 'unified', context: 10, fontSize: 12, grouping: 'tree', folderDepth: 2, showHidden: false, sidebar: true, sidebarWidth: 300, highlight: true, comments: true, ignoreWhitespace: false,
+  viewMode: 'unified', context: 10, fontSize: 12, grouping: 'tree', folderDepth: 2, showHidden: false, sidebar: true, sidebarWidth: 300, highlight: true, comments: true, ignoreWhitespace: false, newestFirst: true,
 };
 
 export type ComposerTarget =

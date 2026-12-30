@@ -296,20 +296,47 @@ table.groups .caret { width: 12px; margin-right: 4px; vertical-align: -1px; }
 .comment:last-child { border-bottom: none; }
 .comment .meta { display: flex; gap: 6px; align-items: center; font-size: 12px; margin-bottom: 2px; }
 .comment .meta .spacer { flex: 1; }
-.comment .md { overflow-wrap: anywhere; }
-.comment .md > :first-child { margin-top: 0; }
-.comment .md > :last-child { margin-bottom: 0; }
-.comment .md p { margin: 4px 0; }
-.comment .md pre { background: var(--bg-soft); padding: 6px 8px; border-radius: 6px; overflow: auto; font-size: 12px; }
-.comment .md code { font-family: var(--mono); font-size: 12px; background: var(--bg-soft); padding: 1px 4px; border-radius: 4px; }
-.comment .md pre code { padding: 0; background: none; }
-.comment .md img { max-width: 100%; }
-.md table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: collapse; border-spacing: 0; margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
-.md th, .md td { padding: 6px 13px; border: 1px solid var(--border); overflow-wrap: normal; }
+/* Markdown: spacing and code size follow the two variables, so the diff stays compact and the conversation reads as prose */
+.md { --md-gap: 6px; --md-code: 12px; overflow-wrap: anywhere; }
+.md :is(p, ul, ol, dl, pre, blockquote, table, details) { margin: 0 0 var(--md-gap); }
+.md :is(h1, h2, h3, h4, h5, h6) { margin: calc(var(--md-gap) * 2) 0 calc(var(--md-gap) * .75); font-weight: 600; line-height: 1.3; }
+.md h1 { font-size: 1.45em; }
+.md h2 { font-size: 1.27em; }
+.md h3 { font-size: 1.13em; }
+.md :is(h4, h5, h6) { font-size: 1em; }
+.md :is(h5, h6) { color: var(--fg-muted); }
+.md :is(ul, ol) { padding-left: 1.75em; }
+.md :is(li + li, li > ul, li > ol) { margin-top: .25em; }
+.md li > :is(ul, ol):last-child, .md li > p:last-child { margin-bottom: 0; }
+.md .task-list-item { list-style: none; }
+.md .task-list-item-checkbox { margin: 0 .4em 0 -1.5em; vertical-align: -.1em; }
+.md dt { font-weight: 600; }
+.md dd { margin: 0 0 var(--md-gap) 1em; }
+.md hr { height: 1px; margin: calc(var(--md-gap) * 2) 0; border: 0; background: var(--border); }
+.md blockquote { padding-left: 1em; border-left: 3px solid var(--border); color: var(--fg-muted); }
+.md :is(pre, code, tt, samp, kbd) { font-family: var(--mono); font-size: var(--md-code); }
+.md :is(code, tt, samp) { padding: .15em .35em; border-radius: 4px; background: var(--bg-hover); }
+.md pre { padding: calc(var(--md-gap) + 2px) calc(var(--md-gap) + 4px); border-radius: 6px; background: var(--bg-soft); overflow: auto; line-height: 1.5; }
+.md pre code { padding: 0; background: none; }
+.md kbd { padding: .1em .35em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--bg-soft); }
+.md :is(img, video) { max-width: 100%; }
+.md img[width] { height: auto; }
+.md svg { fill: currentColor; }
+.md summary { cursor: pointer; }
+.md details[open] > summary { margin-bottom: var(--md-gap); }
+.md .markdown-alert { --alert: var(--accent); margin: 0 0 var(--md-gap); padding-left: 1em; border-left: 3px solid var(--alert); }
+.md .markdown-alert-title { display: flex; align-items: center; gap: 6px; color: var(--alert); font-weight: 600; }
+.md .markdown-alert-tip { --alert: var(--ci-ok); }
+.md .markdown-alert-important { --alert: var(--cat-tests); }
+.md .markdown-alert-warning { --alert: var(--warn-fg); }
+.md .markdown-alert-caution { --alert: var(--ci-fail); }
+.md table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: collapse; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.md :is(th, td) { padding: 6px 13px; border: 1px solid var(--border); overflow-wrap: normal; }
 .md th { font-weight: 600; }
 .md tr { background: var(--bg); border-top: 1px solid var(--border); }
 .md tr:nth-child(2n) { background: var(--bg-soft); }
-.md td > :last-child, .md th > :last-child { margin-bottom: 0; }
+.md > :first-child, .md blockquote > :first-child, .md .markdown-alert > :first-child { margin-top: 0; }
+.md > :last-child, .md :is(blockquote, details, .markdown-alert, td, th) > :last-child { margin-bottom: 0; }
 /* suggested changes: GitHub's markup, which plain bodies mimic */
 .md .js-suggested-changes-blob { border: 1px solid var(--border); border-radius: 6px; margin: 6px 0; overflow: hidden; white-space: normal; }
 .md .js-suggested-changes-blob > .border-bottom { padding: 3px 8px; font-size: 12px; color: var(--fg-muted); background: var(--bg-soft); border-bottom: 1px solid var(--border-soft); }
@@ -327,7 +354,6 @@ table.groups .caret { width: 12px; margin-right: 4px; vertical-align: -1px; }
 .md .js-suggested-changes-blob td.blob-num-deletion { background: var(--del-num); }
 .md .js-suggested-changes-blob td.blob-num-addition { background: var(--add-num); }
 .md .js-suggested-changes-blob .js-apply-changes:empty { display: none; }
-.comment .md blockquote { margin: 4px 0; padding-left: 8px; border-left: 3px solid var(--border); color: var(--fg-muted); }
 .comment.pending { background: linear-gradient(90deg, var(--warn-bg), transparent 40%); }
 .thread.pending { border-color: var(--pending); border-left-width: 3px; }
 .frow .count.pending { color: var(--pending); font-weight: 600; }
@@ -436,13 +462,29 @@ button.chip { cursor: pointer; font: inherit; font-size: 12px; }
 .popover.checks td:last-child { white-space: nowrap; text-align: right; }
 
 /* conversation */
-.conversation { padding: 12px 16px 60px; display: flex; flex-direction: column; gap: 8px; max-width: 960px; }
-.conversation .thread + .thread { margin-top: 0; }
-.conversation .thead { gap: 8px; }
+.conversation { --gutter: 44px; max-width: 792px; margin: 0 auto; padding: 16px 16px 60px; }
+.entry { position: relative; display: flex; padding-bottom: 16px; }
+.entry:has(+ .entry)::before { content: ''; position: absolute; left: 15px; top: 0; bottom: 0; width: 2px; background: var(--border-soft); }
+.entry > .gutter { position: relative; flex: none; width: var(--gutter); }
+.entry > .gutter .avatar { display: block; width: 32px; height: 32px; box-shadow: 0 0 0 4px var(--bg); background: var(--bg); }
+.entry > .thread { flex: 1; min-width: 0; max-width: none; }
+.entry.event { align-items: center; gap: 6px; }
+.entry.event > .gutter { margin-right: -6px; }
+.mark { display: grid; place-items: center; width: 24px; height: 24px; margin-left: 4px; border-radius: 50%; background: var(--fg-muted); color: #fff; box-shadow: 0 0 0 4px var(--bg); }
+.mark.review-APPROVED { background: #1f883d; }
+.mark.review-CHANGES_REQUESTED { background: #cf222e; }
+.conversation .thead { gap: 8px; min-height: 34px; padding: 4px 8px 4px 16px; font-size: 13px; flex-wrap: wrap; }
+.conversation .comment { padding: 14px 16px; }
+.conversation .md { --md-gap: 12px; --md-code: 13px; font-size: 15px; line-height: 1.6; }
+.conversation textarea { min-height: 96px; font-size: 15px; line-height: 1.5; }
+.conversation .composer:has(> input) { padding: 0; }
+.conversation .composer > input { width: 100%; height: 36px; padding: 0 15px; border: 0; }
+.conversation .reactions { margin-top: 12px; }
+.conversation .older { padding: 0 0 16px var(--gutter); }
+.feedbar { display: flex; align-items: center; gap: 8px; margin-left: var(--gutter); padding: 4px 0 12px; scroll-margin-top: 8px; }
+.feedbar .spacer { flex: 1; }
 .chip.review-APPROVED { color: var(--ci-ok); border-color: var(--ci-ok); }
 .chip.review-CHANGES_REQUESTED { color: var(--ci-fail); border-color: var(--ci-fail); }
-.thread.review-APPROVED { border-left: 3px solid var(--ci-ok); }
-.thread.review-CHANGES_REQUESTED { border-left: 3px solid var(--ci-fail); }
 
 /* home: recent PRs */
 .home:has(.recent) { max-width: 1040px; margin-top: 6vh; }

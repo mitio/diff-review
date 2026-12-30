@@ -11,13 +11,26 @@ export function StatusLetter({ status }: { status: PrFile['status'] }) {
   return <span className={`status status-${l}`} title={status}>{l}</span>;
 }
 
-export function UserLink({ user }: { user: User | null }) {
+export function UserLink({ user, avatar = true }: { user: User | null; avatar?: boolean }) {
   if (!user) return <span className="user">ghost</span>;
   return (
     <a className="user" href={`https://github.com/${user.login}`} target="_blank" rel="noreferrer">
-      <img className="avatar" src={user.avatarUrl} alt="" loading="lazy" />
+      {avatar && <img className="avatar" src={user.avatarUrl} alt="" loading="lazy" />}
       {user.login}
     </a>
+  );
+}
+
+const REVIEW_ICON: Record<string, string> = {
+  APPROVED: 'M3 8.5 6.5 12 13 4.5',
+  CHANGES_REQUESTED: 'M8 2.5v7M4.5 6h7M4.5 13h7',
+  DISMISSED: 'M4 4l8 8M12 4l-8 8',
+};
+export function ReviewIcon({ state }: { state: string }) {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path d={REVIEW_ICON[state] ?? 'M3 8h10'} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
